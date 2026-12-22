@@ -1,0 +1,41 @@
+{
+    "name": "viral-refseq-flu-hcv",
+    "sylph": { "k": 31, "c": 100 },
+    "sources": {
+        "refseq": "https://ftp.ncbi.nlm.nih.gov/genomes/refseq/viral/assembly_summary.txt",
+        "genbank": "https://ftp.ncbi.nlm.nih.gov/genomes/genbank/viral/assembly_summary.txt",
+        "taxdump": "https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/new_taxdump.tar.gz"
+    },
+    "near_copy_identity": 98,
+    "max_ambiguous_pct": 2,
+    "supplements": [
+        {
+            "name": "influenza_a",
+            "why": "RefSeq has 7 strains, the newest from 2013. H5N1 and most current animal strains are too different from them for sylph to report.",
+            "species_taxid": "2955291",
+            "genome_size": [12500, 15000],
+            "since_year": 2005,
+            "per_year_and_subtype": 5,
+            "per_year_without_subtype": 200,
+            "min_validation_hit_pct": 95
+        },
+        {
+            "name": "influenza_b",
+            "why": "RefSeq has only B/Lee/1940, which no current strain is close enough to.",
+            "species_taxid": "2955465",
+            "genome_size": [12500, 15000],
+            "since_year": 2005,
+            "per_year_and_subtype": 5,
+            "per_year_without_subtype": 200,
+            "min_validation_hit_pct": 95
+        },
+        {
+            "name": "hcv",
+            "why": "RefSeq has 8 genomes for a virus whose subtypes differ by 15% or more. Still incomplete: many strains are over 5% from every assembly in GenBank, so no minimum is set.",
+            "species_taxid": "3052230",
+            "genome_size": [8500, 11000]
+        }
+    ],
+    "include": [],
+    "exclude": []
+}

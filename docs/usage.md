@@ -278,12 +278,14 @@ python3 scripts/build_species_manifest_from_gtdb.py \
 
 - The NCBI taxonomy is per genome. Uncultured or metagenome-assembled genomes are often filed above species level by NCBI, and GTDB species can span several NCBI species (e.g. _E. coli_ and _Shigella_), so a hit reports the NCBI species of that particular genome.
 
-For genomes that aren't from GTDB (viral, fungal, anything named by RefSeq/GenBank assembly accession), `scripts/build_species_manifest_from_ncbi.py` builds rows from NCBI's assembly summary files, which list every assembly's taxid, species taxid and organism, and from the taxonomy dump (species names and lineage). One manifest covers every sylph database, since it's keyed by accession, so merge the pieces:
+The viral sylph database is built, with its manifest, by `scripts/build_viral_sylph_db.py`: see [Building the viral sylph database](viral-sylph-db.md).
+
+For other genomes that aren't from GTDB (fungal, anything named by RefSeq/GenBank assembly accession), `scripts/build_species_manifest_from_ncbi.py` builds rows from NCBI's assembly summary files, which list every assembly's taxid, species taxid and organism, and from the taxonomy dump (species names and lineage). One manifest covers every sylph database, since it's keyed by accession, so merge the pieces:
 
 ```bash
 python3 scripts/build_species_manifest_from_ncbi.py assembly_summary.txt \
-    --taxdump new_taxdump/ --accessions viral_genomes.txt -o viral_manifest.csv
-python3 scripts/merge_species_manifests.py gtdb_manifest.csv viral_manifest.csv -o species_id_manifest.csv
+    --taxdump new_taxdump/ --accessions fungal_genomes.txt -o fungal_manifest.csv
+python3 scripts/merge_species_manifests.py gtdb_manifest.csv viral.manifest.csv fungal_manifest.csv -o species_id_manifest.csv
 ```
 
 (add `names.dmp` to the `tar -xzf` above; `merge_species_manifests.py` keeps the first file's row when an accession is in several.) kraken2 doesn't use the manifest.

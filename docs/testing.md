@@ -638,3 +638,11 @@ nf-test test --profile=+docker
 `--profile=+docker` adds `docker` to the `test` profile already configured in
 `nf-test.config`. Add `,dev` (e.g. `--profile=+docker,dev`) on a constrained machine.
 Use `--update-snapshot` when you intend to update snapshot baselines.
+
+### Script tests
+
+`scripts/build_viral_sylph_db.py` has offline unit tests, with stand-ins for NCBI's `datasets` and sylph:
+
+```bash
+python3 -m unittest discover -s tests/scripts
+```
