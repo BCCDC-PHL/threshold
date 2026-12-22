@@ -12,3 +12,4 @@ bin/
 ro-crate-metadata.json
 modules/nf-core/
 subworkflows/nf-core/
+scripts/viral_sylph_db_releases/
