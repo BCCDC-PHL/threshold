@@ -117,7 +117,7 @@ layout unchanged for every other stage.
 ### Samplesheet metadata instead of inference
 
 What each sample *is* - `platform`, `sample_type` (`isolate` / `metagenomic` /
-`amplicon_16s` / `amplicon_other`), and optionally `expected_taxid`,
+`amplicon_16s` / `amplicon_tiling` / `amplicon_targeted` / `unknown`), and optionally `expected_taxid`,
 `reference` and `genome_size` - comes from the samplesheet
 (`assets/schema_input.json`); `platform` and `sample_type` are required. In
 deployment, the automation system that launches the pipeline fills these in

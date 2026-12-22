@@ -17,7 +17,7 @@ SCRIPT = os.path.join(REPO, "scripts", "make_samplesheet.py")
 NEXTSEQ, I100 = "220602_VH00123_12_AAAAAAAAA", "20250602_SH01234_0012_ASC2140000-SC3"
 GRIDION = "20261015_1336_X2_FBG78506_b2f5b6a3"
 ONT_SHEET = "sample_sheet_FBG78506_20261015_1336_b2f5b6a3.csv"
-TYPES = "flu_production,amplicon_other\ncpo_production,isolate\nother,skip\n"
+TYPES = "flu_production,amplicon_tiling\ncpo_production,isolate\nother,skip\n"
 
 
 class RunDirectory(unittest.TestCase):
@@ -62,7 +62,7 @@ class Illumina(RunDirectory):
         self.assertEqual([r["sample"] for r in rows], ["A1", "A1", "B_1", "B_1"])  # one row per lane; C1 is skipped
         self.assertEqual(rows[1], {
             "sample": "A1", "fastq_1": "A1_S1_L002_R1_001.fastq.gz", "fastq_2": "A1_S1_L002_R2_001.fastq.gz", "platform": "illumina",
-            "sample_type": "amplicon_other", "project_id": "flu_production", "tags": f"dev:{NEXTSEQ}",
+            "sample_type": "amplicon_tiling", "project_id": "flu_production", "tags": f"dev:{NEXTSEQ}",
         })  # fmt: skip
         self.assertIn("NOT in the samplesheet: D1", result.stderr)
 
@@ -89,6 +89,31 @@ class Illumina(RunDirectory):
         self.assertIn("new_project: 1 sample", result.stderr)
         self.assertIn("(no project): 1 sample", result.stderr)
 
+    def test_default_sample_type(self):
+        samples = [("A1", "new_project"), ("B1", None), ("C1", "cpo_production"), ("D1", "other")]
+        files = ["A1_S1_R1", "B1_S2_R1", "C1_S3_R1", "D1_S4_R1"]
+        self.illumina(f"{NEXTSEQ}/Analysis/1", "Data/SampleSheet.csv", "Data/fastq", samples, files)
+        result, rows = self.make(NEXTSEQ, "--default-sample-type", "unknown")
+        found = {r["sample"]: (r["project_id"], r["sample_type"]) for r in rows}
+        self.assertEqual(found, {"A1": ("new_project", "unknown"), "B1": ("", "unknown"), "C1": ("cpo_production", "isolate")}, result.stderr)
+        self.assertIn("treated as unknown: (no project) (1), new_project (1)", result.stderr)
+
+    def test_project_translations(self):
+        samples = [("A1", "1234"), ("B1", "flu_production"), ("C1", "99")]
+        self.illumina(f"{NEXTSEQ}/Analysis/1", "Data/SampleSheet.csv", "Data/fastq", samples, ["A1_S1_R1", "B1_S2_R1", "C1_S3_R1"])
+        self.write("old.csv", "note,translated_project_id,owner,samplesheet_project_id\nx,cpo_production,y,1234\n,other,,99\n,,,55\n")
+        result, rows = self.make(NEXTSEQ, "--project-translations", os.path.join(self.tmp, "old.csv"))
+        found = [(r["sample"], r["project_id"], r["sample_type"]) for r in rows]
+        self.assertEqual(found, [("A1", "cpo_production", "isolate"), ("B1", "flu_production", "amplicon_tiling")], result.stderr)
+        self.assertIn("project 1234 -> cpo_production: 1 sample", result.stderr)
+
+    def test_conflicting_translations(self):
+        self.illumina(f"{NEXTSEQ}/Analysis/1", "Data/SampleSheet.csv", "Data/fastq", [("A1", "1234")], ["A1_S1_R1"])
+        self.write("old.csv", "samplesheet_project_id,translated_project_id\n1234,cpo_production\n1234,flu_production\n")
+        result, _ = self.make(NEXTSEQ, "--project-translations", os.path.join(self.tmp, "old.csv"))
+        self.assertIn("has two translations", result.stderr)
+        self.assertEqual(result.returncode, 1)
+
     def test_output_is_not_replaced_without_force(self):
         self.illumina(f"{NEXTSEQ}/Analysis/1", "Data/SampleSheet.csv", "Data/fastq", [("A1", "cpo_production")], ["A1_S1_R1"])
         out = os.path.join(self.tmp, "out.csv")
@@ -114,9 +139,9 @@ class Nanopore(RunDirectory):
         self.assertEqual([(r["sample"], r["project_id"], r["sample_type"], r["fastq_1"], r["tags"]) for r in rows], [
             ("S1", "cpo_production", "isolate", "a_0.fastq.gz", GRIDION),
             ("S1", "cpo_production", "isolate", "a_1.fastq.gz", GRIDION),
-            ("S2", "flu_production", "amplicon_other", "b_0.fastq.gz", GRIDION),
+            ("S2", "flu_production", "amplicon_tiling", "b_0.fastq.gz", GRIDION),
             ("NTC_cpo_production", "cpo_production", "isolate", "c_0.fastq.gz", f"negative_control:{GRIDION}"),
-            ("NTC_flu_production", "flu_production", "amplicon_other", "d_0.fastq.gz", f"negative_control:{GRIDION}"),
+            ("NTC_flu_production", "flu_production", "amplicon_tiling", "d_0.fastq.gz", f"negative_control:{GRIDION}"),
         ])  # fmt: skip
         self.assertEqual({(r["platform"], r["fastq_2"]) for r in rows}, {("nanopore", "")})
         self.assertIn("not on the SampleSheet: barcode09", result.stderr)
