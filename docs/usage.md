@@ -62,6 +62,32 @@ SARS2_1,SARS2_1_R1.fastq.gz,SARS2_1_R2.fastq.gz,illumina,amplicon_other,2697049,
 
 An [example samplesheet](../assets/samplesheet.csv) has been provided with the pipeline.
 
+### Samplesheet for a whole sequencing run
+
+`scripts/make_samplesheet.py` writes the samplesheet for a run from its output directory. It finds the SampleSheet and FASTQ files itself, for NextSeq, MiSeq i100 and nanopore (GridION, PromethION) runs:
+
+```bash
+python3 scripts/make_samplesheet.py /path/to/220602_VH00123_12_AAAAAAAAA --sample-types sample_types.csv -o samplesheet.csv
+```
+
+`--sample-types` is a lookup table you keep, saying what kind of samples each project has. Use `skip` for projects to leave out:
+
+```csv title="sample_types.csv"
+project_id,sample_type
+cpo_production,isolate
+covid-19_production,amplicon_other
+some_other_project,skip
+```
+
+- Every project on the run must be in the table. If any aren't, nothing is written and they are listed.
+- Samples and projects come from `Sample_ID` and `ProjectName` in the Illumina SampleSheet's `[Cloud_Data]` section. For nanopore, the sample sheet's `alias` is `<sample>_<project>`, split at the first underscore, so sample names can't contain one.
+- The latest Illumina demultiplexing is used (the highest-numbered `Analysis/<N>`), with its own SampleSheet, not the one at the top of the run directory. Use `--samplesheet` to choose another.
+- Nanopore reads come from `fastq_pass_combined` once `combine_fastq_complete.json` exists, otherwise from `fastq_pass`.
+- Every sample is tagged with the run's directory name (`--no-run-tag` turns this off), and nanopore samples whose `type` is `negative_control` or `positive_control` are tagged with that.
+- A sample name used in several projects, usually a control, becomes `<sample>_<project>`.
+- Samples without FASTQ files can't be in the samplesheet: they are listed as a warning, as are FASTQ files that belong to no sample.
+- Columns such as `expected_taxid` are not filled in: add them by hand, or set them per project (below). An existing file is only replaced with `--force`.
+
 ## Expected taxa per project
 
 For projects whose samples can be one of several organisms, `--project_expected_taxids` gives each project a list of acceptable taxa instead of setting `expected_taxid` on every sample:
