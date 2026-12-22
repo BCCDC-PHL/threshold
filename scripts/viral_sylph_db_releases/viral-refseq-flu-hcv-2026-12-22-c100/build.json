@@ -1,0 +1,140 @@
+{
+  "release": "viral-refseq-flu-hcv-2026-12-22-c100",
+  "built": "2026-12-22T20:04:03+00:00",
+  "previous": null,
+  "code": {
+    "commit": "d99be6898845126415b41ad4f41d40ee417c14c9",
+    "uncommitted_changes": false,
+    "script_sha256": "e2316b56833f00da1f684b8fa2bfd93ee4214c3d55d02a0f70617895b9c777ab"
+  },
+  "tools": {
+    "sylph": "1.0.0",
+    "datasets": "18.33.1",
+    "sylph_command": "apptainer exec -B /tmp docker://community.wave.seqera.io/library/sylph:1.0.0--b822039f65b5f44e sylph",
+    "python": "3.12.1"
+  },
+  "sources": {
+    "refseq": {
+      "url": "https://ftp.ncbi.nlm.nih.gov/genomes/refseq/viral/assembly_summary.txt",
+      "last_modified": "Mon, 21 Dec 2026 01:39:15 GMT",
+      "sha256": "c65213dba5b94fe57264c022967be1bfc8b8c146a042d99d6748c62a10d50920",
+      "archived_sha256": "dd2c766359e0ebac0ef88d97842da720d5eba9d65da21b5486bd37ecbf358bc5"
+    },
+    "genbank": {
+      "url": "https://ftp.ncbi.nlm.nih.gov/genomes/genbank/viral/assembly_summary.txt",
+      "last_modified": "Mon, 21 Dec 2026 00:50:00 GMT",
+      "sha256": "21286d92da7793f7c029de8e6d6a727124f45c94a9bc492e680030d09873dc08",
+      "archived_sha256": "5fb95786d4247ade5122e69608e6345f2cde0f0854605625a233428c84bf9b98"
+    },
+    "taxdump": {
+      "names.dmp": "facfcaab7f6736f96d7277e6f90fb77d2fceb9468e8c35fbda76bcaac7628d02",
+      "taxidlineage.dmp": "26b003ceb84df2643ac6a1ba094955877f3980ec1dc9dadaf5bd9506e2eded94",
+      "merged.dmp": "afe927c3f25ae8aee293f389869d55ef835d461733a71d0c497bd43963876589"
+    }
+  },
+  "genomes": {
+    "refseq": 15866,
+    "hcv": 182,
+    "influenza_a": 2322,
+    "influenza_b": 12,
+    "total": 18382,
+    "with_lineage": 18382
+  },
+  "candidates": {
+    "hcv.kept": 182,
+    "hcv.near_copy": 65,
+    "influenza_a.ambiguous_bases": 2,
+    "influenza_a.kept": 2322,
+    "influenza_a.near_copy": 4356,
+    "influenza_a.unavailable": 7,
+    "influenza_b.kept": 12,
+    "influenza_b.near_copy": 3855
+  },
+  "refseq_unavailable": [],
+  "validation": {
+    "influenza_a": {
+      "held_out": 30,
+      "found": 30,
+      "found_refseq_only": 20,
+      "wrong_species": 0,
+      "min_hit_pct": 95,
+      "passed": true
+    },
+    "influenza_b": {
+      "held_out": 30,
+      "found": 30,
+      "found_refseq_only": 0,
+      "wrong_species": 0,
+      "min_hit_pct": 95,
+      "passed": true
+    },
+    "hcv": {
+      "held_out": 30,
+      "found": 11,
+      "found_refseq_only": 7,
+      "wrong_species": 0,
+      "min_hit_pct": null,
+      "passed": true
+    }
+  },
+  "config": {
+    "name": "viral-refseq-flu-hcv",
+    "sylph": {
+      "k": 31,
+      "c": 100
+    },
+    "sources": {
+      "refseq": "https://ftp.ncbi.nlm.nih.gov/genomes/refseq/viral/assembly_summary.txt",
+      "genbank": "https://ftp.ncbi.nlm.nih.gov/genomes/genbank/viral/assembly_summary.txt",
+      "taxdump": "https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/new_taxdump.tar.gz"
+    },
+    "near_copy_identity": 98,
+    "max_ambiguous_pct": 2,
+    "supplements": [
+      {
+        "name": "influenza_a",
+        "why": "RefSeq has 7 strains, the newest from 2013. H5N1 and most current animal strains are too different from them for sylph to report.",
+        "species_taxid": "2955291",
+        "genome_size": [
+          12500,
+          15000
+        ],
+        "since_year": 2005,
+        "per_year_and_subtype": 5,
+        "per_year_without_subtype": 200,
+        "min_validation_hit_pct": 95
+      },
+      {
+        "name": "influenza_b",
+        "why": "RefSeq has only B/Lee/1940, which no current strain is close enough to.",
+        "species_taxid": "2955465",
+        "genome_size": [
+          12500,
+          15000
+        ],
+        "since_year": 2005,
+        "per_year_and_subtype": 5,
+        "per_year_without_subtype": 200,
+        "min_validation_hit_pct": 95
+      },
+      {
+        "name": "hcv",
+        "why": "RefSeq has 8 genomes for a virus whose subtypes differ by 15% or more. Still incomplete: many strains are over 5% from every assembly in GenBank, so no minimum is set.",
+        "species_taxid": "3052230",
+        "genome_size": [
+          8500,
+          11000
+        ]
+      }
+    ],
+    "include": [],
+    "exclude": []
+  },
+  "sha256": {
+    "candidates.tsv.gz": "c76c5fbe26ed56d682f365ac3724abffe6eefcccaad800e5e6137efa00cf4c94",
+    "genomes.tsv.gz": "c8906845215b60773eb05afd187e2b01b20057e7cd37def085ccf987e80b8354",
+    "validation.tsv": "379f15134a71906616baf51eedec4b6db1cefc680d8152a1dbd3b0e23c0f4a30",
+    "viral-refseq-flu-hcv-2026-12-22-c100.manifest.csv": "c633b15a511b6e5dd693cc926348f48357dcb47b9db169799759e606ac2b6de6",
+    "viral-refseq-flu-hcv-2026-12-22-c100.syldb": "7b6d8ab81cde06a45e0de50c81a3cec0bf28a13aae6ddeece0245449fc0a4ec9"
+  }
+}
