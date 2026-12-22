@@ -133,9 +133,9 @@ Per report, with the expected taxa from the sample's `expected_taxid` or its pro
 | `match`          | E is at least `--kraken2_min_expected_pct` (default 70) of the **classified** reads                                                                        |
 | `mismatch`       | otherwise                                                                                                                                                  |
 
-For `metagenomic` samples a taxon only needs to be present: `match` if E is at least `--kraken2_min_metagenomic_pct` (default 1) of the classified reads, and `low_classified` isn't applied. The columns are in `species_check_summary.tsv` and, abbreviated, in `sample_summary.csv` (`species_check_kraken2_*`, `species_check_sylph_classified_pct`). The kraken2 reports are published to `kraken2/` and included in the MultiQC reports, including the per-project ones.
+For `metagenomic` samples a taxon only needs to be present: `match` if E is at least `--kraken2_min_metagenomic_pct` (default 1) of the classified reads, and `low_classified` isn't applied. The columns are in `species_check_summary.tsv` and, abbreviated, in `sample_summary.csv` (`kraken2_*`, `sylph_classified_pct`). The kraken2 reports are published to `kraken2/` and included in the MultiQC reports, including the per-project ones.
 
-The sylph verdict (`species_check`) is unchanged and is still what reference selection and speccheck use; the kraken2 verdict is reported alongside it, not combined with it.
+The sylph verdict (`sylph_verdict`) is unchanged and is still what reference selection and speccheck use; the kraken2 verdict is reported alongside it, not combined with it.
 
 ### Comparing sylph and kraken2
 
@@ -157,7 +157,7 @@ Both tools run on both read types and neither is weighted against the other: syl
 tally_species_calls.py run1/summary/sample_summary.csv run2/summary/sample_summary.csv
 ```
 
-Only samples with something to check against are counted (their own `expected_taxid`, or their project's). The expected taxa are the ground truth, so the tallies are only as good as those labels, and a taxid above species rank makes `match` a weaker statement. A sample that appears in several files is counted once per file.
+Only samples with something to check against are counted (their own `expected_taxid`, or their project's). The expected taxa are the ground truth, so the tallies are only as good as those labels, and a taxid above species rank makes `match` a weaker statement. A sample that appears in several files is counted once per file. Summaries from before the columns were renamed (`species_check`, `species_check_kraken2_verdict`) can be mixed with current ones; a file with neither name for a verdict is an error.
 
 **Resources:** each kraken2 task loads its whole database into memory (the module's default request is 72 GB). Many samples at once on one node may need `--memory-mapping` (`ext.args` for `KRAKEN2_KRAKEN2` in a custom config), which lets them share the operating system's cache, or a lower concurrency (`maxForks`).
 

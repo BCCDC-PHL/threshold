@@ -49,6 +49,21 @@ nextflow_process {
                 no_kraken2:       'NA',
                 no_species_check: 'NA'
             ]
+
+            // bin/tally_species_calls.py reads this file by column name: check it
+            // against what the summary builder really writes, so a renamed column
+            // fails here rather than leaving the tally empty.
+            def tally = ['python3', "${projectDir}/bin/tally_species_calls.py".toString(), path(process.out.summary.get(0)).toString()].execute()
+            def tally_out = new StringBuilder()
+            def tally_err = new StringBuilder()
+            tally.waitForProcessOutput(tally_out, tally_err)
+            assert tally.exitValue() == 0 : tally_err.toString()
+            def tally_lines = tally_out.toString().readLines()
+            // platform, tool, n, match, mismatch, no_call, not_run, match_rate
+            assert tally_lines.contains('illumina\tsylph\t4\t2\t1\t1\t0\t0.500')
+            assert tally_lines.contains('illumina\tkraken2\t4\t2\t2\t0\t0\t0.500')
+            assert tally_lines.contains('nanopore\tsylph\t2\t2\t0\t0\t0\t1.000')
+            assert tally_lines.contains('nanopore\tkraken2\t2\t0\t0\t1\t1\t0.000')
         }
     }
 }
