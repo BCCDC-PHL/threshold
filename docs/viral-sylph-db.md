@@ -21,7 +21,7 @@ python3 scripts/build_viral_sylph_db.py build \
     --cache viral_cache/ \
     --out viral_releases/ \
     --previous viral_releases/viral-refseq-flu-hcv-2026-12-22-c100 \
-    --sylph "apptainer exec -B $PWD sylph.img sylph" \
+    --sylph "apptainer exec -B $PWD docker://community.wave.seqera.io/library/sylph:1.0.0--b822039f65b5f44e sylph" \
     --threads 8
 ```
 
@@ -55,7 +55,7 @@ Commit `build.json` and `genomes.tsv.gz` of every release in use to [`scripts/vi
 ```bash
 python3 scripts/build_viral_sylph_db.py rebuild \
     scripts/viral_sylph_db_releases/viral-refseq-flu-hcv-2026-12-22-c100 \
-    --cache viral_cache/ --out rebuilt/ --sylph "apptainer exec -B $PWD sylph.img sylph"
+    --cache viral_cache/ --out rebuilt/ --sylph "apptainer exec -B $PWD docker://community.wave.seqera.io/library/sylph:1.0.0--b822039f65b5f44e sylph"
 ```
 
 It downloads those exact genomes, checks each sequence, and says whether the database is identical to the release, byte for byte. It can only fail if NCBI withdraws a genome completely, so keep the `.syldb` itself somewhere backed up as well.
