@@ -8,9 +8,15 @@ run's output directory.
 --sample-types says what each project sequences (one row per project):
   project_id,sample_type
   cpo_production,isolate
-  covid-19_production,amplicon_other
+  covid-19_production,amplicon_tiling
   some_other_project,skip
-`skip` leaves a project's samples out. Every project on the run must be listed.
+`skip` leaves a project's samples out. Every project on the run must be listed,
+unless --default-sample-type gives the type to use for the others.
+
+--project-translations replaces old project IDs (one row per old ID; any other
+columns are ignored). --sample-types is then looked up by the translated ID:
+  samplesheet_project_id,translated_project_id
+  1234,cpo_production
 
 What it reads (always the latest demultiplexing, and the SampleSheet used for it):
   NextSeq     Analysis/<N>/Data/fastq             Analysis/<N>/Data/SampleSheet*.csv
@@ -34,7 +40,7 @@ import os
 import re
 import sys
 
-SAMPLE_TYPES = ("isolate", "metagenomic", "amplicon_16s", "amplicon_other")
+SAMPLE_TYPES = ("isolate", "metagenomic", "amplicon_16s", "amplicon_tiling", "amplicon_targeted", "unknown")
 SKIP = "skip"
 FIELDS = ["sample", "fastq_1", "fastq_2", "platform", "sample_type", "project_id", "tags"]
 ILLUMINA_FASTQ = re.compile(r"(?P<sample>.+)_S\d+(?:_L(?P<lane>\d{3}))?_(?P<read>R[12])_(?P<chunk>\d{3})\.fastq\.gz")
@@ -208,6 +214,19 @@ def load_sample_types(path):
     return types
 
 
+def load_translations(path):
+    translations = {}
+    with open(path, encoding="utf-8-sig", newline="") as fh:
+        reader = csv.DictReader(fh)
+        if not {"samplesheet_project_id", "translated_project_id"} <= set(reader.fieldnames or []):
+            fail(f"{path}: needs samplesheet_project_id and translated_project_id columns")
+        for row in reader:
+            old, new = (row["samplesheet_project_id"] or "").strip(), (row["translated_project_id"] or "").strip()
+            if old and new and translations.setdefault(old, new) != new:
+                fail(f"{path}: project '{old}' has two translations ({translations[old]} and {new})")
+    return translations
+
+
 def distinct_names(samples):
     """The same sample name in several projects (usually controls) is several samples: add the project to it."""
     projects = collections.defaultdict(set)
@@ -235,6 +254,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run_dir", help="top level of the sequencing run's output directory")
     ap.add_argument("--sample-types", required=True, help="CSV of project_id,sample_type")
+    ap.add_argument("--default-sample-type", choices=SAMPLE_TYPES, help="sample type for projects that --sample-types doesn't list (default: stop)")
+    ap.add_argument("--project-translations", help="CSV of samplesheet_project_id,translated_project_id: project IDs to replace")
     ap.add_argument("-o", "--output", help="samplesheet to write (default: stdout)")
     ap.add_argument("--samplesheet", help="the run's SampleSheet, if it isn't found or is the wrong one")
     ap.add_argument("--tags", default="", help="more tags for every sample, separated by colons")
@@ -248,6 +269,7 @@ def main():
     if args.output and os.path.exists(args.output) and not args.force:
         fail(f"{args.output} exists, and may have been edited: use --force to replace it")
     types = load_sample_types(args.sample_types)
+    translations = load_translations(args.project_translations) if args.project_translations else {}
     if os.path.isdir(os.path.join(run_dir, "Analysis")):
         platform, reader = "illumina", illumina_samples
     elif os.path.isdir(os.path.join(run_dir, "fastq_pass")) or os.path.isdir(os.path.join(run_dir, "fastq_pass_combined")):
@@ -256,8 +278,17 @@ def main():
         fail(f"{run_dir} doesn't look like a NextSeq, MiSeq i100 (Analysis/) or nanopore (fastq_pass/) run")
     samples, samplesheet, fastq_dir, leftover = reader(run_dir, os.path.abspath(args.samplesheet) if args.samplesheet else None)
 
+    translated = collections.Counter(s.project for s in samples if s.project in translations)
+    for project, n in sorted(translated.items()):
+        print(f"project {project} -> {translations[project]}: {n} sample(s)", file=sys.stderr)
+    samples = [s._replace(project=translations.get(s.project, s.project)) for s in samples]
+
     unlisted = collections.Counter(s.project for s in samples if s.project not in types)
-    if unlisted:
+    if unlisted and args.default_sample_type:
+        names = ", ".join(f"{project or '(no project)'} ({n})" for project, n in sorted(unlisted.items()))
+        warn(f"projects that {args.sample_types} doesn't list, treated as {args.default_sample_type}: {names}")
+        types.update(dict.fromkeys(unlisted, args.default_sample_type))
+    elif unlisted:
         lines = "\n".join(f"  {project or '(no project)'}: {n} sample(s)" for project, n in sorted(unlisted.items()))
         blank = "\n(for samples without a project, add a row with an empty project_id)" if "" in unlisted else ""
         fail(f"projects on this run that {args.sample_types} doesn't list:\n{lines}\nAdd each with its sample type, or `{SKIP}`.{blank}")

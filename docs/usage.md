@@ -24,7 +24,7 @@ The pipeline does not try to infer what kind of library each sample is - it take
 | `fastq_1`                | yes      | Path to the gzipped FastQ file (`.fastq.gz` / `.fq.gz`) - read 1 for paired-end Illumina, or the only file for single-end / Nanopore.                                                                                                                                                                                                                                                                                                                                                                                    |
 | `fastq_2`                | no       | Path to the read 2 FastQ file, for paired-end Illumina. Must be empty for Nanopore.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `platform`               | yes      | `illumina` or `nanopore`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `sample_type`            | yes      | `isolate` (pure culture, shotgun - gets assembled), `metagenomic` (shotgun metagenomic), `amplicon_16s` (16S rRNA amplicon - species ID is skipped), or `amplicon_other` (any other targeted amplicon, e.g. a viral tiling panel).                                                                                                                                                                                                                                                                                       |
+| `sample_type`            | yes      | `isolate` (pure culture, shotgun - gets assembled), `metagenomic` (shotgun metagenomic), `amplicon_16s` (16S rRNA amplicon - species ID is skipped), `amplicon_tiling` (tiled amplicons across a genome, e.g. ARTIC SARS-CoV-2), `amplicon_targeted` (selected loci, e.g. AMR markers), or `unknown`. The last three currently get the same steps: read QC, dehosting and species ID, with no reference, assembly or alignment QC.                                                                                       |
 | `expected_taxid`         | no       | NCBI taxid the sample should be within, at any rank: a strain, species (e.g. `562`, _Escherichia coli_), genus or family (e.g. `543`, Enterobacteriaceae). Names are not accepted. The species-ID result is checked against it (`match` / `mismatch` / `unresolved`); without it, the sample's project taxids are used if `--project_expected_taxids` lists them, otherwise the top hit is just reported (`not_checked`). Needs `--species_id_manifest`; matching above species level needs its `lineage_taxids` column. |
 | `reference`              | no       | Reference genome for an isolate: an NCBI assembly accession (`GCF_...` / `GCA_...`, fetched and cached) or a path to a local FASTA. Without it, the project's `--project_alignment_refs` entry is used, else the species-ID top hit's genome when it agrees with `expected_taxid`.                                                                                                                                                                                                                                       |
 | `genome_size`            | no       | Expected genome size in bp, passed to the assembler and the denominator of the naïve depth (for an amplicon library, the size of the target region). Without it, the reference genome's length (or a per-species lookup, or `--default_genome_size` for the assembler only) is used.                                                                                                                                                                                                                                     |
@@ -57,7 +57,7 @@ ISOLATE_2,ISO2.fastq.gz,,nanopore,isolate,1280,GCF_002310435.1,
 ISOLATE_3,ISO3_R1.fastq.gz,ISO3_R2.fastq.gz,illumina,isolate,573,/refs/kpn_local.fasta,5500000
 GUT_1,GUT1_R1.fastq.gz,GUT1_R2.fastq.gz,illumina,metagenomic,,,
 STOOL_16S,STOOL_16S.fastq.gz,,nanopore,amplicon_16s,,,
-SARS2_1,SARS2_1_R1.fastq.gz,SARS2_1_R2.fastq.gz,illumina,amplicon_other,2697049,,
+SARS2_1,SARS2_1_R1.fastq.gz,SARS2_1_R2.fastq.gz,illumina,amplicon_tiling,2697049,,
 ```
 
 An [example samplesheet](../assets/samplesheet.csv) has been provided with the pipeline.
@@ -75,11 +75,12 @@ python3 scripts/make_samplesheet.py /path/to/220602_VH00123_12_AAAAAAAAA --sampl
 ```csv title="sample_types.csv"
 project_id,sample_type
 cpo_production,isolate
-covid-19_production,amplicon_other
+covid-19_production,amplicon_tiling
 some_other_project,skip
 ```
 
-- Every project on the run must be in the table. If any aren't, nothing is written and they are listed.
+- Every project on the run must be in the table. If any aren't, nothing is written and they are listed. With `--default-sample-type unknown`, their samples (and samples with no project) are included as `unknown` instead, with a warning.
+- `--project-translations` takes a CSV with `samplesheet_project_id` and `translated_project_id` columns (others are ignored), to replace old project IDs. List the translated IDs in `--sample-types`.
 - Samples and projects come from `Sample_ID` and `ProjectName` in the Illumina SampleSheet's `[Cloud_Data]` section. For nanopore, the sample sheet's `alias` is `<sample>_<project>`, split at the first underscore, so sample names can't contain one.
 - The latest Illumina demultiplexing is used (the highest-numbered `Analysis/<N>`), with its own SampleSheet, not the one at the top of the run directory. Use `--samplesheet` to choose another.
 - Nanopore reads come from `fastq_pass_combined` once `combine_fastq_complete.json` exists, otherwise from `fastq_pass`.

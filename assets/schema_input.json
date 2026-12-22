@@ -35,8 +35,8 @@
             },
             "sample_type": {
                 "type": "string",
-                "enum": ["isolate", "metagenomic", "amplicon_16s", "amplicon_other"],
-                "errorMessage": "sample_type must be one of: isolate, metagenomic, amplicon_16s, amplicon_other",
+                "enum": ["isolate", "metagenomic", "amplicon_16s", "amplicon_tiling", "amplicon_targeted", "unknown"],
+                "errorMessage": "sample_type must be one of: isolate, metagenomic, amplicon_16s, amplicon_tiling, amplicon_targeted, unknown",
                 "meta": ["sample_type"]
             },
             "expected_taxid": {
