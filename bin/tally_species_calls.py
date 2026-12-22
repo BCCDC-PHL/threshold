@@ -24,14 +24,37 @@ import csv
 import sys
 from collections import Counter, defaultdict
 
-TOOLS = {"sylph": "species_check", "kraken2": "species_check_kraken2_verdict"}
+# Each tool's verdict column: the current name first, then the name in summaries
+# written before the columns were renamed (#54), so older runs can be tallied
+# together with new ones.
+TOOLS = {
+    "sylph": ["sylph_verdict", "species_check"],
+    "kraken2": ["kraken2_verdict", "species_check_kraken2_verdict"],
+}
 CONCORDANCE = ["agree_match", "agree_mismatch", "disagree", "sylph_only", "kraken2_only", "no_call"]
 UNLABELLED = ("not_checked", "NA", "")
 
 
+def load_summary(path):
+    """Rows of a sample_summary.csv, each tool's verdict under its current name.
+    Exits if a verdict column is missing: read as NA, it would look like a run
+    with nothing to score."""
+    with open(path, newline="") as fh:
+        reader = csv.DictReader(fh)
+        header = reader.fieldnames or []
+        rows = list(reader)
+    for tool, names in TOOLS.items():
+        found = next((name for name in names if name in header), None)
+        if found is None:
+            sys.exit(f"error: {path} has no {tool} verdict column (looked for: {', '.join(names)})")
+        for row in rows:
+            row[names[0]] = row[found]
+    return rows
+
+
 def labelled(row):
     """A sample can be scored if either tool had expected taxa to check against."""
-    return any(row.get(col, "NA") not in UNLABELLED for col in TOOLS.values())
+    return any((row[names[0]] or "NA") not in UNLABELLED for names in TOOLS.values())
 
 
 def tally(rows, by):
@@ -41,11 +64,8 @@ def tally(rows, by):
     for row in rows:
         group = row.get(by) or "NA"
         n[group] += 1
-        for tool, col in TOOLS.items():
-            verdict = row.get(col, "NA")
-            if verdict in ("", None):
-                verdict = "NA"
-            per_tool[(group, tool)][verdict] += 1
+        for tool, names in TOOLS.items():
+            per_tool[(group, tool)][row[names[0]] or "NA"] += 1
         per_conc[group][row.get("species_check_concordance", "NA") or "NA"] += 1
     return n, per_tool, per_conc
 
@@ -59,8 +79,7 @@ def main():
 
     rows = []
     for path in args.summaries:
-        with open(path) as fh:
-            rows.extend(csv.DictReader(fh))
+        rows.extend(load_summary(path))
     if args.sample_type:
         rows = [r for r in rows if r.get("sample_type") == args.sample_type]
     scored = [r for r in rows if labelled(r)]
