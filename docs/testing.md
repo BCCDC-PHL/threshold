@@ -641,7 +641,7 @@ Use `--update-snapshot` when you intend to update snapshot baselines.
 
 ### Script tests
 
-`scripts/build_viral_sylph_db.py` has offline unit tests, with stand-ins for NCBI's `datasets` and sylph:
+`scripts/build_viral_sylph_db.py` (with stand-ins for NCBI's `datasets` and sylph) and `scripts/make_samplesheet.py` (on made-up run directories) have offline unit tests:
 
 ```bash
 python3 -m unittest discover -s tests/scripts
