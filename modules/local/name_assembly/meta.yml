@@ -1,0 +1,25 @@
+name: name_assembly
+description: Name an assembly after its sample, since QUAST, CheckM2 and BUSCO name their results after the file
+keywords:
+  - assembly
+  - report
+tools:
+  - coreutils:
+      description: Only cp is used
+      homepage: https://www.gnu.org/software/coreutils/
+      licence: ["GPL-3.0-or-later"]
+input:
+  - - meta:
+        type: map
+        description: Groovy map with the sample's `id`
+    - assembly:
+        type: file
+        description: Assembly FASTA, under any name
+output:
+  assembly:
+    - - meta:
+          type: map
+          description: Groovy map with the sample's `id`
+      - ${meta.id}.fa:
+          type: file
+          description: The same assembly, named after the sample

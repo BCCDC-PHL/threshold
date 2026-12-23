@@ -21,6 +21,7 @@ include { SHOVILL           } from '../../modules/nf-core/shovill/main'
 include { DRAGONFLYE        } from '../../modules/nf-core/dragonflye/main'
 include { QUAST             } from '../../modules/nf-core/quast/main'
 include { CHECKM2_PREDICT   } from '../../modules/nf-core/checkm2/predict/main'
+include { NAME_ASSEMBLY     } from '../../modules/local/name_assembly/main'
 include { BUSCO_BUSCO       } from '../../modules/nf-core/busco/busco/main'
 include { loadBuscoLineageTable } from './busco_lineage'
 include { resolveBuscoLineage } from './busco_lineage'
@@ -109,7 +110,8 @@ workflow ASSEMBLY_ANALYSIS {
         // conf/modules.config).
         //
         def shovill_out = SHOVILL(ch_to_assemble.short_reads)
-        def ch_shovill = shovill_out.contigs.map { meta, fa -> tuple(meta + [assembler: 'shovill'], fa) }
+        // Shovill's file is always contigs.fa; Dragonflye's is <id>.fa already.
+        def ch_shovill = NAME_ASSEMBLY(shovill_out.contigs).assembly.map { meta, fa -> tuple(meta + [assembler: 'shovill'], fa) }
 
         //
         // MODULE: Dragonflye (Nanopore) - Flye + Racon/Medaka polish +

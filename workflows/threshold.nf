@@ -16,6 +16,9 @@ include { GROUP_REPORTS                 } from '../subworkflows/local/group_repo
 include { paramsSummaryMap       } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { softwareVersionsToYAML } from '../subworkflows/nf-core/utils_nfcore_pipeline'
+include { multiqcKraken2Config   } from '../subworkflows/local/multiqc_config'
+include { parseProjectDbs        } from '../subworkflows/local/project_dbs'
+include { samplesheetToList      } from 'plugin/nf-schema'
 include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_threshold_pipeline'
 
 /*
@@ -182,9 +185,16 @@ workflow THRESHOLD {
         .mix(ch_workflow_summary.collectFile(name: 'workflow_summary_mqc.yaml'))
         .mix(ch_methods_description.collectFile(name: 'methods_description_mqc.yaml', sort: true))
 
-    def ch_multiqc_config = multiqc_config
-        ? file(multiqc_config, checkIfExists: true)
-        : file("${projectDir}/assets/multiqc_config.yml", checkIfExists: true)
+    // Config files, later ones on top: ours (sample names), the kraken2 databases,
+    // for the all-samples report its own, then the user's --multiqc_config.
+    def project_kraken2_dbs = parseProjectDbs(params.project_kraken2_dbs ? samplesheetToList(params.project_kraken2_dbs, "${projectDir}/assets/schema_project_kraken2_dbs.json") : [])
+    def kraken2_dbs = ([params.kraken2_db] + project_kraken2_dbs.values().flatten()).findAll { db -> db && db != 'default' }.collect { db -> file(db).name }
+    def user_multiqc_config = multiqc_config ? [file(multiqc_config, checkIfExists: true)] : []
+    def ch_base_multiqc_config = channel.of(multiqcKraken2Config(kraken2_dbs))
+        .collectFile(name: 'multiqc_kraken2.yml')
+        .map { kraken2_config -> [file("${projectDir}/assets/multiqc_config.yml", checkIfExists: true), kraken2_config] }
+    def ch_run_multiqc_config = ch_base_multiqc_config.map { configs -> [configs + [file("${projectDir}/assets/multiqc_config_run.yml", checkIfExists: true)] + user_multiqc_config] }
+    def ch_group_multiqc_config = ch_base_multiqc_config.map { configs -> [configs + user_multiqc_config] }
     def ch_multiqc_logo = multiqc_logo ? file(multiqc_logo, checkIfExists: true) : []
 
     def multiqc_out = MULTIQC(
@@ -192,7 +202,9 @@ workflow THRESHOLD {
             .mix(ch_multiqc_extra_files)
             .flatten()
             .collect()
-            .map { files -> [[id: 'threshold'], files, ch_multiqc_config, ch_multiqc_logo, [], []] }
+            .map { files -> [files] }
+            .combine(ch_run_multiqc_config)
+            .map { files, configs -> [[id: 'threshold'], files, configs, ch_multiqc_logo, [], []] }
     )
 
     //
@@ -206,7 +218,7 @@ workflow THRESHOLD {
         ch_multiqc_extra_files,
         sample_summary_out.summary,
         speccheck_out.results,
-        ch_multiqc_config,
+        ch_group_multiqc_config,
         ch_multiqc_logo
     )
     emit:multiqc_report = multiqc_out.report.map { _meta, report -> [report] }.toList() // channel: /path/to/multiqc_report.html

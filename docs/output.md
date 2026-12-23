@@ -24,7 +24,8 @@ stay identifiable if you move them.
   stage (read QC, dehosting, species check, assembly QC, alignment QC,
   speccheck). The best single file to open first.
 - `multiqc/` - the all-samples [MultiQC](http://multiqc.info/) report
-  (`multiqc_report.html`, `multiqc_data/`, `multiqc_plots/`).
+  (`multiqc_report.html`, `multiqc_data/`, `multiqc_plots/`). See
+  [what the reports show](#multiqc-reports).
 - `speccheck/` - speccheck's `report.csv`, `report.full.csv` and `report.html`:
   each assembled isolate against the QC criteria for its species.
 - `failed_tasks.tsv` - the tasks that failed and were skipped: process, tag
@@ -74,6 +75,28 @@ by_platform/<platform>/     likewise
 
 These hold reports only. The sample data stays in `by_sample/`, so nothing is
 duplicated; a group's `sample_summary.csv` lists which samples to look at.
+
+### MultiQC reports
+
+Every tool uses the sample ID as the name, so General Statistics has one row per
+sample. The figures are:
+
+- **fastp / fastplong:** from the trimming step. The quality, GC and N plots have
+  buttons for before and after trimming. The effect of dehosting isn't in the
+  report: see `dehost_summary.tsv` and `sample_summary.csv`.
+- **Kraken2:** one section per database.
+- **QUAST, CheckM2, BUSCO:** assembled isolates.
+- **FastQC:** in the per-group reports only, on the final (trimmed and dehosted)
+  reads; paired reads are `<id>_1` and `<id>_2`. The all-samples report leaves it
+  out, because it adds up to two lines per sample to every plot.
+
+The FastQC reports on the raw reads and the final fastp / fastplong pass are
+published in `by_sample/<id>/reads_qc/`, but aren't in any MultiQC report.
+
+`--multiqc_config` is applied on top of the pipeline's own config
+(`assets/multiqc_config.yml`, plus `assets/multiqc_config_run.yml` for the
+all-samples report), so it only needs the settings to change. For example,
+`exclude_modules: []` brings FastQC back to the all-samples report.
 
 ## `run_info/`
 

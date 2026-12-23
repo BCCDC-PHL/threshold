@@ -32,7 +32,7 @@ nextflow_workflow {
                     [[id: 'S1', project_id: 'project_a', tags: 'x:y'], file("\${projectDir}/tests/data/speccheck_group/S1.speccheck.csv")],
                     [[id: 'S2', project_id: 'project_b', tags: 'x'], file("\${projectDir}/tests/data/speccheck_group/S2.speccheck.csv")]
                 )
-                input[5] = []
+                input[5] = channel.of([[]])
                 input[6] = []
                 """
             }
@@ -61,7 +61,7 @@ nextflow_workflow {
                 input[2] = channel.empty()
                 input[3] = channel.value(file("\${projectDir}/tests/data/samplesheet.csv"))
                 input[4] = channel.empty()
-                input[5] = []
+                input[5] = channel.of([[]])
                 input[6] = []
                 """
             }

@@ -37,6 +37,9 @@ workflow READ_QC_AND_DEHOSTING {
 
     main:
 
+    // One report per sample and tool for MultiQC: fastp / fastplong from the first
+    // pass (it has the figures before and after trimming) and FastQC on the
+    // final reads. The other reports are only published.
     def ch_multiqc_files = channel.empty()
 
     // meta.platform / meta.sample_type come straight from the samplesheet.
@@ -59,8 +62,7 @@ workflow READ_QC_AND_DEHOSTING {
     //
     // MODULE: Run FastQC on the raw input reads.
     //
-    def fastqc_raw_out = FASTQC_RAW(ch_reads)
-    ch_multiqc_files = ch_multiqc_files.mix(fastqc_raw_out.zip)
+    FASTQC_RAW(ch_reads)
 
     //
     // Split reads by platform for platform-specific trimming/QC tools.
@@ -101,7 +103,6 @@ workflow READ_QC_AND_DEHOSTING {
         def ch_host_reference = channel.value(file(params.dehost_reference, checkIfExists: true))
         def dehost_out = DEHOST(ch_trimmed, ch_host_reference, params.dehost_scrub_headers)
         ch_clean_reads = dehost_out.reads
-        ch_multiqc_files = ch_multiqc_files.mix(dehost_out.stats)
 
         // .ifEmpty([]): see subworkflows/local/species_id.nf for why -
         // collectFile emits nothing at all if its input is completely empty.
@@ -130,10 +131,8 @@ workflow READ_QC_AND_DEHOSTING {
     }
 
     def fastp_final_qc_out = FASTP_FINAL_QC(ch_clean_reads_by_platform.short_reads.map { meta, reads -> tuple(meta, reads, []) }, true, false, false)
-    ch_multiqc_files = ch_multiqc_files.mix(fastp_final_qc_out.json)
 
     def fastplong_final_qc_out = FASTPLONG_FINAL_QC(ch_clean_reads_by_platform.long_reads, [], true, false)
-    ch_multiqc_files = ch_multiqc_files.mix(fastplong_final_qc_out.json)
 
     emit:
     reads          = ch_clean_reads     // tuple(meta, reads) - trimmed + dehosted, ready for downstream analysis
