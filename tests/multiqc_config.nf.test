@@ -4,14 +4,15 @@ nextflow_function {
     script "../subworkflows/local/multiqc_config.nf"
     tag "functions"
 
-    test("multiqcKraken2Config: sections and naming rules per database") {
+    test("multiqcRunConfig: sections and naming rules per database") {
 
-        function "multiqcKraken2Config"
+        function "multiqcRunConfig"
 
         when {
             function {
                 """
                 input[0] = ['viral', '2025-04-02_standard', 'viral']
+                input[1] = ['bacteria_odb12.2']
                 """
             }
         }
@@ -24,6 +25,8 @@ nextflow_function {
             assert kraken.collect { k -> k.anchor } == config.extra_fn_clean_exts.collect { r -> r.module }
             // only the end is removed, whatever dots the sample ID has
             assert config.table_columns_visible.keySet() as List == ['Bracken: 2025-04-02_standard', 'Bracken: viral']
+            assert config.custom_plot_config.keySet() == ['busco_plot_bacteria_odb12_2', 'bracken_db1-top-n-plot', 'kraken2_db1-top-n-plot', 'bracken_db2-top-n-plot', 'kraken2_db2-top-n-plot'] as Set
+            assert config.custom_plot_config.values().every { graph -> graph.cpswitch_c_active == false }
             def clean = config.extra_fn_clean_exts.collect { r -> r.pattern }
             assert 'S.viral.2025-04-02_standard.bracken.report.txt'.replaceAll(clean[0], '') == 'S.viral'
             assert 'S.viral.2025-04-02_standard.kraken2.report.txt'.replaceAll(clean[1], '') == 'S.viral'
@@ -31,14 +34,15 @@ nextflow_function {
         }
     }
 
-    test("multiqcKraken2Config: no databases") {
+    test("multiqcRunConfig: no databases") {
 
-        function "multiqcKraken2Config"
+        function "multiqcRunConfig"
 
         when {
             function {
                 """
                 input[0] = []
+                input[1] = []
                 """
             }
         }
@@ -48,6 +52,7 @@ nextflow_function {
             def config = new org.yaml.snakeyaml.Yaml().load(function.result)
             assert config.module_order[0..3] == ['fastp', 'quast', 'checkm2', 'busco']
             assert !config.containsKey('extra_fn_clean_exts')
+            assert !config.containsKey('custom_plot_config')
         }
     }
 }
