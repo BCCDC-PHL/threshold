@@ -88,8 +88,9 @@ the reads: FastQC, fastp/fastplong trimming, and dehosting (`DEHOST`).
 
 FastQC and fastp/fastplong each run **twice** - once on the raw input reads,
 and again on the final (trimmed + dehosted) reads that flow to every
-downstream analysis, so the QC report visible in MultiQC reflects what
-downstream analyses actually see, not just the raw input. Running the same
+downstream analysis, so there is a QC report of what downstream analyses
+actually see, not just the raw input. (MultiQC gets one of the two per tool: see
+[output](output.md#multiqc-reports).) Running the same
 process twice with different roles in one workflow uses **module aliasing**
 (`include { FASTQC as FASTQC_RAW; FASTQC as FASTQC_FINAL } from ...`, and
 likewise for fastp/fastplong) - this is the standard nf-core idiom for this

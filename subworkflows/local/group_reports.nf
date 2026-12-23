@@ -40,7 +40,7 @@ workflow GROUP_REPORTS {
     ch_multiqc_extra     // path - run-level MultiQC inputs (versions, workflow summary, methods)
     ch_sample_summary    // path - all-samples sample_summary.csv
     ch_speccheck_results // tuple(meta, <id>.speccheck.csv) - per-sample speccheck results (empty when speccheck didn't run)
-    multiqc_config       // path or [] - pipeline MultiQC config
+    ch_multiqc_config    // [[path, ...]] - MultiQC config files, one item
     multiqc_logo         // path or []
 
     main:
@@ -68,11 +68,12 @@ workflow GROUP_REPORTS {
             .join(ch_group_files, remainder: true)   // a group may have no QC files yet still gets a report
             .filter { entry -> entry[1] != null }     // drop remainder-only entries (shouldn't happen)
             .combine(ch_extra)
-            .map { key, _ids, files, extra ->
+            .combine(ch_multiqc_config)
+            .map { key, _ids, files, extra, configs ->
                 tuple(
                     [id: "${key[0]}_${key[1]}", field: key[0], value: key[1]],
                     ((files ?: []) + extra).flatten().unique(),
-                    multiqc_config,
+                    configs,
                     multiqc_logo,
                     [],
                     []

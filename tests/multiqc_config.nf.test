@@ -1,0 +1,50 @@
+nextflow_function {
+
+    name "MultiQC config"
+    script "../subworkflows/local/multiqc_config.nf"
+    tag "functions"
+
+    test("multiqcKraken2Config: a section and a naming rule per database") {
+
+        function "multiqcKraken2Config"
+
+        when {
+            function {
+                """
+                input[0] = ['viral', '2025-04-02_standard', 'viral']
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            def config = new org.yaml.snakeyaml.Yaml().load(function.result)
+            def kraken = config.module_order.findAll { m -> m instanceof Map && m.containsKey('kraken') }.collect { m -> m.kraken }
+            assert kraken.collect { k -> k.name } == ['Kraken2: 2025-04-02_standard', 'Kraken2: viral']
+            assert kraken.collect { k -> k.anchor } == config.extra_fn_clean_exts.collect { r -> r.module }
+            // only the end is removed, whatever dots the sample ID has
+            assert 'S.viral.2025-04-02_standard.kraken2.report.txt'.replaceAll(config.extra_fn_clean_exts[0].pattern, '') == 'S.viral'
+            assert 'S1.viral.kraken2.report.txt'.replaceAll(config.extra_fn_clean_exts[1].pattern, '') == 'S1'
+        }
+    }
+
+    test("multiqcKraken2Config: no databases") {
+
+        function "multiqcKraken2Config"
+
+        when {
+            function {
+                """
+                input[0] = []
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            def config = new org.yaml.snakeyaml.Yaml().load(function.result)
+            assert config.module_order[0..3] == ['fastp', 'quast', 'checkm2', 'busco']
+            assert !config.containsKey('extra_fn_clean_exts')
+        }
+    }
+}

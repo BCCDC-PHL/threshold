@@ -12,3 +12,45 @@ report_section_order:
 export_plots: true
 
 disable_version_detection: true
+
+# One row per sample: strip exactly what the pipeline's file names add to the
+# sample ID. This replaces MultiQC's own list, which cuts names at strings like
+# "_counts" or ".clean" wherever they appear in a sample ID. Applied in order.
+# The kraken2 rules and the section order depend on the databases of the run:
+# see subworkflows/local/multiqc_config.nf.
+fn_clean_exts:
+  - type: regex # <id>.fastp.json, <id>.fastplong.json
+    pattern: '\.(fastp|fastplong)\.json$'
+  - type: regex # short_summary.specific.<lineage>_odb12.2.<id>.fa.txt
+    pattern: '^short_summary\.[a-z_]+\.[A-Za-z0-9_-]+_odb[0-9]+(\.[0-9]+)?\.'
+    module: busco
+  - type: regex
+    pattern: '\.txt$'
+    module: busco
+  - type: regex # <id>.fa
+    pattern: '\.fa$'
+    module: [busco, checkm2, quast]
+  - type: regex # <id>_final_1.fastq.gz: reads 1 and 2 stay apart, as <id>_1 and <id>_2
+    pattern: '(\.fastq)?\.gz$'
+    module: fastqc
+  - type: regex
+    pattern: "_final(?=(_[12])?$)"
+    module: fastqc
+fn_clean_trim: []
+
+# fastp's name for a sample otherwise comes from its command line, and fastplong
+# has the same title for every sample.
+use_filename_as_sample_name:
+  - fastp
+
+# MultiQC only looks for QUAST's own file name, report.tsv; here it is <id>.tsv.
+sp:
+  quast:
+    fn: "*.tsv"
+    contents_re: "^Assembly\\t"
+    num_lines: 1
+
+# General Statistics columns off by default ("Configure columns" shows them).
+table_columns_visible:
+  pct_adapter: false
+  pct_top_n: false

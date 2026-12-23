@@ -166,7 +166,7 @@
                 "multiqc_config": {
                     "type": "string",
                     "format": "file-path",
-                    "description": "Custom config file to supply to MultiQC.",
+                    "description": "Custom MultiQC config file, applied on top of the pipeline's own (it only needs the settings to change).",
                     "fa_icon": "fas fa-cog",
                     "hidden": true
                 },

@@ -1,0 +1,11 @@
+# On top of multiqc_config.yml, for the all-samples report only: a whole run can
+# be hundreds of samples of many species.
+
+# Two lines or rows per sample in every plot. The project reports have it.
+exclude_modules:
+  - fastqc
+
+# "% of the top species" is one species for the whole report, the most common one,
+# so it says nothing about samples of any other.
+table_columns_visible:
+  pct_top_one: false
