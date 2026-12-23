@@ -5,7 +5,7 @@ projects that consume the outputs.
 
 ## Why
 
-The pipeline is organised by tool and stage (FastQC, fastp, sylph, QUAST,
+The pipeline is organised by tool and stage (fastp, sylph, QUAST,
 riker, speccheck). The people reading it ask three questions that cut across
 those stages:
 

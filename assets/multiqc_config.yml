@@ -30,12 +30,6 @@ fn_clean_exts:
   - type: regex # <id>.fa
     pattern: '\.fa$'
     module: [busco, checkm2, quast]
-  - type: regex # <id>_final_1.fastq.gz: reads 1 and 2 stay apart, as <id>_1 and <id>_2
-    pattern: '(\.fastq)?\.gz$'
-    module: fastqc
-  - type: regex
-    pattern: "_final(?=(_[12])?$)"
-    module: fastqc
 fn_clean_trim: []
 
 # fastp's name for a sample otherwise comes from its command line, and fastplong

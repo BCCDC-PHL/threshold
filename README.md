@@ -19,7 +19,7 @@ these in from the sequencing project metadata.
 
 ## Pipeline summary
 
-1. Read QC and trimming (FastQC, fastp / fastplong)
+1. Read QC and trimming (fastp / fastplong)
 2. Host read removal (minimap2)
 3. Species ID and check against the samplesheet (sylph, optionally kraken2)
 4. Reference genome selection / fetching (isolates)

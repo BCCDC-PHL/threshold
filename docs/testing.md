@@ -84,36 +84,33 @@ rather than being committed in-repo.
 
 `READ_QC_AND_DEHOSTING` (`subworkflows/local/read_qc_and_dehosting.nf`) bundles
 everything that runs on every sample before species ID or assembly touches
-the reads: FastQC, fastp/fastplong trimming, and dehosting (`DEHOST`).
+the reads: fastp (Illumina) / fastplong (Nanopore) trimming, and dehosting
+(`DEHOST`).
 
-FastQC and fastp/fastplong each run **twice** - once on the raw input reads,
-and again on the final (trimmed + dehosted) reads that flow to every
-downstream analysis, so there is a QC report of what downstream analyses
-actually see, not just the raw input. (MultiQC gets one of the two per tool: see
-[output](output.md#multiqc-reports).) Running the same
-process twice with different roles in one workflow uses **module aliasing**
-(`include { FASTQC as FASTQC_RAW; FASTQC as FASTQC_FINAL } from ...`, and
-likewise for fastp/fastplong) - this is the standard nf-core idiom for this
-exact situation (e.g. nf-core/rnaseq's `FASTQC_RAW`/`FASTQC_TRIM`), not a
-workaround; there isn't a cleaner alternative.
+fastp/fastplong run **twice** - once on the raw input reads, and again on the
+final (trimmed + dehosted) reads that flow to every downstream analysis, so
+there is a QC report of what downstream analyses actually see, not just the raw
+input. (MultiQC gets the first: see [output](output.md#multiqc-reports).)
+Running the same process twice with different roles in one workflow uses
+**module aliasing** (`include { FASTP as FASTP_TRIM }`,
+`include { FASTP as FASTP_FINAL_QC }`), the standard nf-core idiom for this.
 
 **The final pass is measurement-only by construction, not by convention.**
-FastQC never modifies reads, so re-running it on the final reads is
-inherently safe - nothing to guard against. fastp/fastplong do modify reads
-by design (that's the entire point of the first pass), so the final pass
-uses their built-in `discard_trimmed_pass: true` option (a real, tested,
-documented upstream nf-core module feature - "use fastp for the output
-report only"): with it set, fastp/fastplong never write a trimmed-reads
-file at all for that invocation. There is nothing from this pass that could
-accidentally be published or picked up downstream, regardless of what
-fastp/fastplong would otherwise have changed - no extra `--disable_*` flags
-or output-suppression logic needed.
+fastp/fastplong modify reads by design (that's the entire point of the first
+pass), so the final pass uses their built-in `discard_trimmed_pass: true`
+option (a documented upstream nf-core module feature - "use fastp for the
+output report only"): with it set, they never write a trimmed-reads file at
+all. There is nothing from this pass that could accidentally be published or
+picked up downstream.
 
 Both passes publish to the same per-tool directory
-(`${outdir}/by_sample/<sample>/reads_qc/fastqc/`, `.../fastp/`, `.../fastplong/`) with an `_raw`/`_final` filename
-suffix (`ext.prefix`, `conf/modules.config`) distinguishing them, rather
-than separate subdirectories - keeps the existing one-directory-per-tool
-layout unchanged for every other stage.
+(`${outdir}/by_sample/<sample>/reads_qc/fastp/` or `.../fastplong/`); the final
+pass has a `_final` filename suffix (`ext.prefix`, `conf/modules.config`).
+
+FastQC, which came with the nf-core template, was removed: fastp/fastplong
+report nearly the same things, for both platforms. The one thing they don't have
+is quality per flow cell tile (Illumina), which is a question about the run
+rather than a sample.
 
 ### Samplesheet metadata instead of inference
 

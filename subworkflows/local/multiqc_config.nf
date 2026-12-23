@@ -35,7 +35,7 @@ def multiqcKraken2Config(List databases) {
             "    module: ${anchor}",
         ])
     }
-    order.addAll(['  - quast', '  - checkm2', '  - busco', '  - fastqc:', '      generalstats: false'])
+    order.addAll(['  - quast', '  - checkm2', '  - busco'])
     def lines = ['module_order:'] + order + (clean ? ['extra_fn_clean_exts:'] + clean : [])
     return lines.join('\n') + '\n'
 }

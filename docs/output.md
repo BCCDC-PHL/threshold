@@ -42,9 +42,8 @@ Only the stages that ran for the sample are present.
 
 | Directory             | Contents                                                                                                                                                       |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reads_qc/fastqc/`    | FastQC reports, `_raw` (before trimming) and `_final` (after dehosting)                                                                                        |
-| `reads_qc/fastp/`     | fastp reports (Illumina), trimming and final pass                                                                                                              |
-| `reads_qc/fastplong/` | fastplong reports (Nanopore)                                                                                                                                   |
+| `reads_qc/fastp/`     | fastp reports (Illumina), HTML and JSON: `<id>.fastp.html` compares the reads before and after trimming, `<id>_final.fastp.html` is on the final reads         |
+| `reads_qc/fastplong/` | fastplong reports (Nanopore), the same two                                                                                                                     |
 | `dehost/`             | `<id>.dehost.stats.tsv`; the reads themselves only on request (`--publish_dehosted_reads`, or the samplesheet column)                                          |
 | `depth/`              | `<id>.naive_depth.tsv`: raw and clean bases, target size and where it came from, naive raw and clean depth, duplication rate                                   |
 | `species_id/`         | `<id>.species_check.tsv`, the verdict against the samplesheet (header + one row: read it by column name); `<id>.sylph_pooled.tsv`, the profile speccheck reads |
@@ -86,17 +85,13 @@ sample. The figures are:
   report: see `dehost_summary.tsv` and `sample_summary.csv`.
 - **Kraken2:** one section per database.
 - **QUAST, CheckM2, BUSCO:** assembled isolates.
-- **FastQC:** in the per-group reports only, on the final (trimmed and dehosted)
-  reads; paired reads are `<id>_1` and `<id>_2`. The all-samples report leaves it
-  out, because it adds up to two lines per sample to every plot.
 
-The FastQC reports on the raw reads and the final fastp / fastplong pass are
-published in `by_sample/<id>/reads_qc/`, but aren't in any MultiQC report.
+The final fastp / fastplong pass, on the trimmed and dehosted reads, is published
+in `by_sample/<id>/reads_qc/` but isn't in any MultiQC report.
 
 `--multiqc_config` is applied on top of the pipeline's own config
 (`assets/multiqc_config.yml`, plus `assets/multiqc_config_run.yml` for the
-all-samples report), so it only needs the settings to change. For example,
-`exclude_modules: []` brings FastQC back to the all-samples report.
+all-samples report), so it only needs the settings to change.
 
 ## `run_info/`
 

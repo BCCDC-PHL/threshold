@@ -48,8 +48,8 @@ workflow THRESHOLD {
     //
 
     //
-    // SUBWORKFLOW: Read QC + dehosting - FastQC/fastp/fastplong on the raw
-    // reads, dehosting, then a measurement-only FastQC/fastp/fastplong pass
+    // SUBWORKFLOW: Read QC + dehosting - fastp/fastplong on the raw
+    // reads, dehosting, then a measurement-only fastp/fastplong pass
     // on the final reads that flow to every downstream analysis.
     //
     def read_qc_and_dehosting_out = READ_QC_AND_DEHOSTING(ch_samplesheet, outdir)
