@@ -197,6 +197,27 @@ nextflow_function {
         }
     }
 
+    test("dbsWithoutBracken: only databases of Illumina samples that lack distributions") {
+
+        function "dbsWithoutBracken"
+
+        when {
+            function {
+                """
+                def dir = '${projectDir}/tests/data/species_db/kraken2'
+                input[0] = [[id: 'S1', platform: 'illumina'], [id: 'S2', platform: 'illumina', project_id: 'p'], [id: 'S3', platform: 'nanopore', project_id: 'q']]
+                input[1] = [p: ['default', dir + '/sarscov2_mini_b'], q: ['${projectDir}/tests']]
+                input[2] = dir + '/sarscov2_mini'
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result.collect { db -> db.tokenize('/').last() } == ['sarscov2_mini_b']
+        }
+    }
+
     test("projectDbProblems: kraken2 is optional, and its databases must be kraken2 directories") {
 
         function "projectDbProblems"

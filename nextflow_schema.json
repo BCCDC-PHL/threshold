@@ -292,13 +292,20 @@
                     "help_text": "A project listed in this file is screened ONLY against the databases listed for it, not --kraken2_db; use the reserved value 'default' as a kraken2_db to include --kraken2_db as well. Samples whose project isn't listed (or that have none) use --kraken2_db. Unlike sylph, kraken2 runs once per database, and the species check keeps the best verdict (a viral sample is expected to be unclassified in a bacterial database). Relative paths are resolved from the directory you launch the pipeline in.",
                     "fa_icon": "fas fa-database"
                 },
+                "skip_bracken": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Skip Bracken, which re-estimates species abundances from the kraken2 reports of Illumina samples.",
+                    "help_text": "kraken2 leaves reads that several species share at the genus or above; Bracken assigns them to species. It needs k-mer distribution files (database<read length>mers.kmer_distrib) in the kraken2 database directory; the one closest to each sample's mean read length is used. A database without them is reported at startup and gets no Bracken results.",
+                    "fa_icon": "fas fa-forward"
+                },
                 "kraken2_min_expected_pct": {
                     "type": "number",
                     "default": 70,
                     "minimum": 0,
                     "maximum": 100,
                     "description": "kraken2 species check: minimum % of the classified reads that must be in the expected taxa for a match.",
-                    "help_text": "Applies to samples that aren't metagenomic. The expected taxa can be at any rank (e.g. a family); reads in nested expected taxa are counted once.",
+                    "help_text": "Uses Bracken's estimate where there is one, else kraken2's count. Applies to samples that aren't metagenomic. The expected taxa can be at any rank (e.g. a family); reads in nested expected taxa are counted once.",
                     "fa_icon": "fas fa-percent"
                 },
                 "kraken2_min_classified_pct": {

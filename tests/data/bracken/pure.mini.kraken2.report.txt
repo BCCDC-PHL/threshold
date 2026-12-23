@@ -1,0 +1,4 @@
+100.00	2000	0	R	1	root
+100.00	2000	0	D	2	  Testbacteria
+100.00	2000	1243	G	10	    Alphus
+ 37.85	757	757	S	11	      Alphus major

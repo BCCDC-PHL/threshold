@@ -1,0 +1,53 @@
+name: "bracken"
+description: Re-estimate species abundances from a kraken2 report with Bracken, using the k-mer distribution closest to the sample's read length
+keywords:
+  - bracken
+  - kraken2
+  - abundance
+tools:
+  - "bracken":
+      description: Bayesian re-estimation of abundance after classification with Kraken
+      homepage: https://ccb.jhu.edu/software/bracken/
+      documentation: https://github.com/jenniferlu717/Bracken
+      doi: "10.7717/peerj-cs.104"
+      licence: ["GPL v3"]
+
+input:
+  - - meta:
+        type: map
+        description: Groovy Map containing sample information
+    - report:
+        type: file
+        description: kraken2 report
+        pattern: "*.txt"
+    - fastp_json:
+        type: file
+        description: fastp JSON of the classified reads, for their mean length
+        pattern: "*.json"
+    - distributions:
+        type: file
+        description: The kraken2 database's k-mer distributions, one per read length
+        pattern: "database*mers.kmer_distrib"
+
+output:
+  abundances:
+    - - meta:
+          type: map
+          description: Groovy Map containing sample information
+      - "*.bracken.tsv":
+          type: file
+          description: Bracken's species table plus the unclassified reads; fractions are of all reads
+          pattern: "*.bracken.tsv"
+  report:
+    - - meta:
+          type: map
+          description: Groovy Map containing sample information
+      - "*.bracken.report.txt":
+          type: file
+          description: kraken2-style report with the re-estimated reads
+          pattern: "*.bracken.report.txt"
+
+authors:
+  - "@dfornika"
+maintainers:
+  - "@dfornika"

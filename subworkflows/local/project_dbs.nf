@@ -56,6 +56,25 @@ def resolveProjectDbs(Map meta, Map projectDbs, defaultDb) {
         .unique()
 }
 
+// The k-mer distributions Bracken needs, one per read length, that come with a
+// kraken2 database: database<length>mers.kmer_distrib, the name bracken-build
+// gives them. Empty if the database has none; Bracken is then not run on it.
+def brackenDistributions(db) {
+    return (file(db).listFiles() ?: [])
+        .findAll { f -> f.name ==~ /database\d+mers\.kmer_distrib/ }
+        .sort { f -> f.name }
+}
+
+// The kraken2 databases (path strings) that Illumina samples use but that have
+// no Bracken distributions, for a warning at startup.
+def dbsWithoutBracken(List metas, Map projectDbs, defaultDb) {
+    return metas
+        .findAll { meta -> meta.platform == 'illumina' && meta.sample_type != 'amplicon_16s' }
+        .collectMany { meta -> resolveProjectDbs(meta, projectDbs, defaultDb) }
+        .unique()
+        .findAll { db -> file(db).exists() && !brackenDistributions(db) }
+}
+
 // Problems with the databases the samples would use, checked at startup:
 // [errors: [...], warnings: [...]]. `tool` is 'sylph' or 'kraken2' (names the
 // options in messages); `required` says every sample that gets screened

@@ -40,21 +40,22 @@ stay identifiable if you move them.
 
 Only the stages that ran for the sample are present.
 
-| Directory             | Contents                                                                                                                                                       |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reads_qc/fastp/`     | fastp reports (Illumina), HTML and JSON: `<id>.fastp.html` compares the reads before and after trimming, `<id>_final.fastp.html` is on the final reads         |
-| `reads_qc/fastplong/` | fastplong reports (Nanopore), the same two                                                                                                                     |
-| `dehost/`             | `<id>.dehost.stats.tsv`; the reads themselves only on request (`--publish_dehosted_reads`, or the samplesheet column)                                          |
-| `depth/`              | `<id>.naive_depth.tsv`: raw and clean bases, target size and where it came from, naive raw and clean depth, duplication rate                                   |
-| `species_id/`         | `<id>.species_check.tsv`, the verdict against the samplesheet (header + one row: read it by column name); `<id>.sylph_pooled.tsv`, the profile speccheck reads |
-| `species_id/sylph/`   | the sylph profile                                                                                                                                              |
-| `species_id/kraken2/` | kraken2 reports, one per database, when `--kraken2_db` is set                                                                                                  |
-| `assembly/`           | `<id>.contigs.fa` (and `<id>.contigs.reoriented.fa` for Nanopore when dnaapler succeeded), `<id>.genome_size.txt`                                              |
-| `assembly/quast/`     | the full QUAST report                                                                                                                                          |
-| `assembly/checkm2/`   | CheckM2 output, with `--checkm2_db`                                                                                                                            |
-| `assembly/busco/`     | BUSCO short summaries, with `--busco_db`                                                                                                                       |
-| `alignment/`          | riker metrics (coverage, alignment, GC bias, insert size for paired Illumina) for isolates with a reference                                                    |
-| `speccheck/`          | `<id>.speccheck.csv`, the sample's speccheck result                                                                                                            |
+| Directory             | Contents                                                                                                                                                                                 |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reads_qc/fastp/`     | fastp reports (Illumina), HTML and JSON: `<id>.fastp.html` compares the reads before and after trimming, `<id>_final.fastp.html` is on the final reads                                   |
+| `reads_qc/fastplong/` | fastplong reports (Nanopore), the same two                                                                                                                                               |
+| `dehost/`             | `<id>.dehost.stats.tsv`; the reads themselves only on request (`--publish_dehosted_reads`, or the samplesheet column)                                                                    |
+| `depth/`              | `<id>.naive_depth.tsv`: raw and clean bases, target size and where it came from, naive raw and clean depth, duplication rate                                                             |
+| `species_id/`         | `<id>.species_check.tsv`, the verdict against the samplesheet (header + one row: read it by column name); `<id>.sylph_pooled.tsv`, the profile speccheck reads                           |
+| `species_id/sylph/`   | the sylph profile                                                                                                                                                                        |
+| `species_id/kraken2/` | kraken2 reports, one per database, when `--kraken2_db` is set                                                                                                                            |
+| `species_id/bracken/` | Bracken results, one pair per kraken2 database that has Bracken files (Illumina): `<id>.<db>.bracken.tsv`, the species table, and `<id>.<db>.bracken.report.txt`, a kraken2-style report |
+| `assembly/`           | `<id>.contigs.fa` (and `<id>.contigs.reoriented.fa` for Nanopore when dnaapler succeeded), `<id>.genome_size.txt`                                                                        |
+| `assembly/quast/`     | the full QUAST report                                                                                                                                                                    |
+| `assembly/checkm2/`   | CheckM2 output, with `--checkm2_db`                                                                                                                                                      |
+| `assembly/busco/`     | BUSCO short summaries, with `--busco_db`                                                                                                                                                 |
+| `alignment/`          | riker metrics (coverage, alignment, GC bias, insert size for paired Illumina) for isolates with a reference                                                                              |
+| `speccheck/`          | `<id>.speccheck.csv`, the sample's speccheck result                                                                                                                                      |
 
 ## `by_<field>/<value>/`
 
@@ -140,7 +141,7 @@ A column name says where it came from, what it is and, where there is one, its
 unit:
 
 - **Prefix = source.** `samplesheet_` is what you gave in the samplesheet;
-  `sylph_`, `kraken2_`, `fastp_`, `dehost_`, `assembly_`, `alignment_`, `naive_`
+  `sylph_`, `kraken2_`, `bracken_`, `fastp_`, `dehost_`, `assembly_`, `alignment_`, `naive_`
   and `speccheck_` are the tool or stage that produced it. `sample` and
   `platform` open every table.
 - **Suffix = unit.** `_pct` is a percentage (0-100), `_frac` a fraction (0-1),
@@ -229,12 +230,22 @@ kraken2, if run) found with the taxa the sample should be.
 | ------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | `kraken2_verdict`        | `match`, `mismatch`, `low_classified`, `no_hit` or `not_checked`. With several databases, the best one wins. |
 | `kraken2_matched_taxid`  | The expected taxid (or member of its species group) the result matched.                                      |
-| `kraken2_expected_pct`   | Percentage of the _classified_ reads that fall in the expected taxa.                                         |
+| `kraken2_expected_pct`   | Percentage of the _classified_ reads that fall in the expected taxa, as counted by kraken2 itself.           |
 | `kraken2_classified_pct` | Percentage of _all_ reads kraken2 classified.                                                                |
 | `kraken2_top_taxon`      | The most abundant taxon.                                                                                     |
 | `kraken2_top_pct`        | That taxon's percentage of the classified reads.                                                             |
 | `kraken2_dbs`            | The databases used (`;`-separated).                                                                          |
 | `kraken2_best_db`        | The database whose result decided the verdict.                                                               |
+
+**Bracken** (Illumina, for the `kraken2_best_db` database; `NA` if Bracken did not run on it or found too few reads)
+
+| Column                 | Meaning                                                                                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bracken_expected_pct` | Like `kraken2_expected_pct`, from Bracken's estimates. `NA` when the expected taxid is below species, where Bracken stops. When it has a value, `kraken2_verdict` is based on it instead of `kraken2_expected_pct`. |
+| `bracken_top_species`  | The most abundant species.                                                                                                                                                                                          |
+| `bracken_top_pct`      | That species' percentage of the classified reads.                                                                                                                                                                   |
+
+In `<id>.<db>.bracken.tsv`, `fraction_total_reads` is a share of **all** reads, including the unclassified ones, which have a row of their own (Bracken itself leaves them out). The rows can add up to slightly less than 1: the rest are reads that could not be assigned to a species. `distribution_read_length` is the read length Bracken's estimate was made for.
 
 **Species group** (E. coli and _Shigella_ and the like; see [species groups](usage.md#species-groups))
 

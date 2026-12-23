@@ -21,7 +21,7 @@ these in from the sequencing project metadata.
 
 1. Read QC and trimming (fastp / fastplong)
 2. Host read removal (minimap2)
-3. Species ID and check against the samplesheet (sylph, optionally kraken2)
+3. Species ID and check against the samplesheet (sylph, optionally kraken2 + Bracken)
 4. Reference genome selection / fetching (isolates)
 5. Draft genome assembly (Shovill / Dragonflye; isolates)
 6. Assembly QC (QUAST, CheckM2)

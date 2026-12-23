@@ -20,6 +20,7 @@ nextflow_process {
                 input[0] = [
                     [ id:'S1', platform:'nanopore', sample_type:'isolate', expected_taxid:'562' ],
                     file("\${projectDir}/tests/data/species_groups/split.sylph.tsv", checkIfExists: true),
+                    [],
                     []
                 ]
                 input[1] = file("\${projectDir}/tests/data/species_groups/manifest.csv", checkIfExists: true)
@@ -56,6 +57,7 @@ nextflow_process {
                 input[0] = [
                     [ id:'S1', platform:'nanopore', sample_type:'isolate', expected_taxid:'562' ],
                     file("\${projectDir}/tests/data/species_groups/split.sylph.tsv", checkIfExists: true),
+                    [],
                     []
                 ]
                 input[1] = file("\${projectDir}/tests/data/species_groups/manifest.csv", checkIfExists: true)
@@ -81,8 +83,9 @@ nextflow_process {
             process {
                 """
                 input[0] = [
-                    [ id:'S2', platform:'nanopore', sample_type:'isolate', expected_taxid:'562' ],
+                    [ id:'strain', platform:'nanopore', sample_type:'isolate', expected_taxid:'562' ],
                     file("\${projectDir}/tests/data/species_groups/contaminated.sylph.tsv", checkIfExists: true),
+                    [],
                     []
                 ]
                 input[1] = file("\${projectDir}/tests/data/species_groups/manifest.csv", checkIfExists: true)
@@ -102,6 +105,101 @@ nextflow_process {
             def pooled = file(process.out.pooled_profile.get(0).get(1).toString()).readLines()
             assert pooled.size() == 3                   // header + the pool + the Salmonella row
             assert pooled[2].contains('Salmonella enterica')
+        }
+    }
+
+    // tests/data/bracken/README.md: every read is from Alphus major (11), but
+    // kraken2 can place only 38% of them at species.
+
+    test("the kraken2 verdict uses Bracken's estimate") {
+
+        when {
+            process {
+                """
+                def dir = "\${projectDir}/tests/data"
+                input[0] = [
+                    [ id:'pure', platform:'illumina', sample_type:'isolate', expected_taxid:'11' ],
+                    file(dir + "/species_groups/split.sylph.tsv", checkIfExists: true),
+                    file(dir + "/bracken/pure.mini.kraken2.report.txt", checkIfExists: true),
+                    file(dir + "/bracken/pure.mini.bracken.report.txt", checkIfExists: true)
+                ]
+                input[1] = file(dir + "/species_groups/manifest.csv", checkIfExists: true)
+                input[2] = []
+                input[3] = []
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def lines = file(process.out.result.get(0).get(1).toString()).readLines()
+            def cols = [lines[0].split('\t'), lines[1].split('\t')].transpose().collectEntries { pair -> [(pair[0]): pair[1]] }
+            assert cols.kraken2_verdict == 'match'
+            assert cols.kraken2_matched_taxid == '11'
+            assert cols.kraken2_expected_pct == '37.85'
+            assert cols.bracken_expected_pct == '100'
+            assert cols.bracken_top_species == 'Alphus major'
+            assert cols.bracken_top_pct == '100'
+        }
+    }
+
+    test("without a Bracken report the kraken2 verdict uses kraken2's counts") {
+
+        when {
+            process {
+                """
+                def dir = "\${projectDir}/tests/data"
+                input[0] = [
+                    [ id:'pure', platform:'illumina', sample_type:'isolate', expected_taxid:'11' ],
+                    file(dir + "/species_groups/split.sylph.tsv", checkIfExists: true),
+                    file(dir + "/bracken/pure.mini.kraken2.report.txt", checkIfExists: true),
+                    []
+                ]
+                input[1] = file(dir + "/species_groups/manifest.csv", checkIfExists: true)
+                input[2] = []
+                input[3] = []
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def lines = file(process.out.result.get(0).get(1).toString()).readLines()
+            def cols = [lines[0].split('\t'), lines[1].split('\t')].transpose().collectEntries { pair -> [(pair[0]): pair[1]] }
+            assert cols.kraken2_verdict == 'mismatch'
+            assert cols.kraken2_expected_pct == '37.85'
+            assert cols.bracken_expected_pct == 'NA'
+        }
+    }
+
+    test("an expected taxid below species, where Bracken stops, uses kraken2's counts") {
+
+        when {
+            process {
+                """
+                def dir = "\${projectDir}/tests/data"
+                input[0] = [
+                    [ id:'strain', platform:'illumina', sample_type:'isolate', expected_taxid:'111' ],
+                    file(dir + "/species_groups/split.sylph.tsv", checkIfExists: true),
+                    file(dir + "/bracken/strain.mini.kraken2.report.txt", checkIfExists: true),
+                    file(dir + "/bracken/strain.mini.bracken.report.txt", checkIfExists: true)
+                ]
+                input[1] = file(dir + "/species_groups/manifest.csv", checkIfExists: true)
+                input[2] = []
+                input[3] = []
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def lines = file(process.out.result.get(0).get(1).toString()).readLines()
+            def cols = [lines[0].split('\t'), lines[1].split('\t')].transpose().collectEntries { pair -> [(pair[0]): pair[1]] }
+            assert cols.kraken2_verdict == 'mismatch'
+            assert cols.kraken2_matched_taxid == '111'
+            assert cols.kraken2_expected_pct == '35'
+            assert cols.bracken_expected_pct == 'NA'
+            assert cols.bracken_top_species == 'Alphus major'
         }
     }
 }

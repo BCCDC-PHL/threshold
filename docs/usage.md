@@ -129,7 +129,7 @@ tb,/refs/H37Rv.fasta
 Two classifiers screen each sample (except `amplicon_16s` ones, which a whole-genome database can't classify):
 
 - **sylph** (`--sylph_db`) always runs: it names the closest genome, which the reference-genome step needs. It runs with `--estimate-unknown`, so its `Sequence_abundance` values are shares of **all** reads and the hits can sum to less than 100% (the remainder is unclassified). `sylph_classified_pct` in the species-check output is that sum.
-- **kraken2** (`--kraken2_db`, a database directory) is optional: it runs only for samples that have a kraken2 database. Its report lists every taxon's NCBI taxid with the reads in the taxon's whole branch, so an expected taxid at any rank is a direct lookup, with no manifest needed. bracken isn't included: it needs a database built for the reads' length and re-estimates abundances at one rank, which the species check doesn't need.
+- **kraken2** (`--kraken2_db`, a database directory) is optional: it runs only for samples that have a kraken2 database. Its report lists every taxon's NCBI taxid with the reads in the taxon's whole branch, so an expected taxid at any rank is a direct lookup, with no manifest needed.
 
 ### Databases per project
 
@@ -152,6 +152,8 @@ mixed,/dbs/refseq_viral.syldb
 
 Per report, with the expected taxa from the sample's `expected_taxid` or its project (see above), E = the reads in the expected taxa's branches (an expected taxon inside another is counted once):
 
+E comes from [Bracken](#bracken)'s estimates where it ran on that report, because kraken2's own count for a species leaves out the reads it could only place at the genus or above. kraken2's count is used when there is no Bracken result, or when an expected taxid is below species, where Bracken stops. `bracken_expected_pct` is `NA` in those cases. The share of reads that were classified is always kraken2's.
+
 | verdict          | when                                                                                                                                                       |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `not_checked`    | no expected taxa (the top taxon is still reported)                                                                                                         |
@@ -163,6 +165,17 @@ Per report, with the expected taxa from the sample's `expected_taxid` or its pro
 For `metagenomic` samples a taxon only needs to be present: `match` if E is at least `--kraken2_min_metagenomic_pct` (default 1) of the classified reads, and `low_classified` isn't applied. The columns are in `species_check_summary.tsv` and, abbreviated, in `sample_summary.csv` (`kraken2_*`, `sylph_classified_pct`). The kraken2 reports are published to `kraken2/` and included in the MultiQC reports, including the per-project ones.
 
 The sylph verdict (`sylph_verdict`) is unchanged and is still what reference selection and speccheck use; the kraken2 verdict is reported alongside it, not combined with it.
+
+### Bracken
+
+kraken2 leaves a read that several species share at their genus or above, so closely related species (_Salmonella_ and its relatives, for example) can get a small part of their reads at species level. Bracken estimates which species those reads came from. It runs on every kraken2 report of an Illumina sample, unless you set `--skip_bracken`.
+
+- **Database files:** Bracken needs k-mer distributions in the kraken2 database directory, named `database<read length>mers.kmer_distrib`. The [Index Zone](https://benlangmead.github.io/aws-indexes/k2) databases have them, and `bracken-build` makes them for your own. If a database has none, a warning at startup says so and only kraken2 is used. If yours are kept somewhere else, put copies in the database directory; they must have been made from that same database.
+- **Read length:** nothing to set. The distribution closest to the sample's mean read length after trimming and dehosting is used, and is recorded in the results.
+- **Nanopore** samples are left out: a distribution is for reads of one fixed length.
+- Species with fewer than 10 reads in the kraken2 report are ignored, Bracken's default (`ext.args = '--min-reads <n>'` for `BRACKEN` in a custom config changes it).
+
+The results are in `by_sample/<id>/species_id/bracken/`, in a section of their own in the MultiQC reports, and in the `bracken_*` columns. The kraken2 verdict uses Bracken's estimates (see above).
 
 ### Comparing sylph and kraken2
 

@@ -1,0 +1,8 @@
+ 10.00	200	200	U	0	unclassified
+ 90.00	1800	0	R	1	root
+ 90.00	1800	0	D	2	  Testbacteria
+ 70.00	1400	899	G	10	    Alphus
+ 21.50	430	430	S	11	      Alphus major
+  3.55	71	71	S	12	      Alphus minor
+ 20.00	400	0	G	20	    Betus
+ 20.00	400	400	S	21	      Betus solus
