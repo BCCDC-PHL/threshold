@@ -239,7 +239,8 @@ genus or complex they sit in. A file with only the header turns pooling off.
 
 BUSCO is opt-in: it runs on each assembly only when `--busco_db` points at a
 directory of pre-downloaded BUSCO lineage datasets (the directory that holds
-`lineages/`), so runs need no network access. The full prokaryote set is large
+`lineages/`). BUSCO runs with `--offline --opt-out-run-stats`, so it needs no
+network access and never changes the datasets. The full prokaryote set is large
 (370 lineages), and a public health lab rarely needs it, so
 `bin/fetch_busco_lineages.py` fetches a subset: the lineages for the genera in
 `assets/busco_public_health_genera.txt` (about 50 lineages, roughly 1.6 GB) plus
