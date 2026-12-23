@@ -8,7 +8,7 @@ process SPECIES_CHECK {
         'quay.io/biocontainers/python:3.12' }"
 
     input:
-    tuple val(meta), path(profile), path(kraken2_reports, stageAs: 'kraken2/*')   // kraken2 reports (one per kraken2 database); [] when the sample has none
+    tuple val(meta), path(profile), path(kraken2_reports, stageAs: 'kraken2/*'), path(bracken_reports, stageAs: 'bracken/*')   // kraken2 and Bracken reports (one per kraken2 database); [] when the sample has none
     path  manifest, stageAs: 'manifest.csv?'   // accession,...,taxid,species_taxid,species_name[,lineage_taxids] - required when there are expected taxa
     path  project_taxids, stageAs: 'project_expected_taxids.csv?'   // optional: project_id,expected_taxid (one-to-many)
     path  species_groups, stageAs: 'species_groups.csv?'           // optional: group,taxid,species_name - taxa to pool as one species (E. coli / Shigella)
@@ -25,6 +25,7 @@ process SPECIES_CHECK {
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
     def kraken2_args = (kraken2_reports ? (kraken2_reports instanceof List ? kraken2_reports : [kraken2_reports]) : []).collect { report -> "--kraken2-report ${report}" }.join(' ')
+    def bracken_args = (bracken_reports ? (bracken_reports instanceof List ? bracken_reports : [bracken_reports]) : []).collect { report -> "--bracken-report ${report}" }.join(' ')
     def manifest_arg = manifest ? "--manifest ${manifest}" : ''
     def expected_arg = meta.expected_taxid ? "--expected-taxid ${meta.expected_taxid}" : ''
     // The script applies the precedence: the sample's own expected_taxid,
@@ -43,6 +44,7 @@ process SPECIES_CHECK {
         --pooled-profile-out ${prefix}.sylph_pooled.tsv \\
         ${dbs_arg} \\
         ${kraken2_args} \\
+        ${bracken_args} \\
         ${args} \\
         ${manifest_arg} \\
         ${profile} > ${prefix}.species_check.tsv
@@ -51,8 +53,8 @@ process SPECIES_CHECK {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    printf 'sample\\tplatform\\tsylph_verdict\\texpected_taxids\\tsylph_top_accession\\tsylph_top_species_taxid\\tsylph_top_species_name\\tsylph_top_adjusted_ani_pct\\tsylph_top_taxonomic_abundance_pct\\tsylph_n_hits\\texpected_taxids_source\\tsylph_matched_taxid\\tsylph_top_sequence_abundance_pct\\tsylph_dbs\\tsylph_classified_pct\\tkraken2_verdict\\tkraken2_matched_taxid\\tkraken2_expected_pct\\tkraken2_classified_pct\\tkraken2_top_taxon\\tkraken2_top_pct\\tkraken2_dbs\\tkraken2_best_db\\tspecies_group\\tspecies_group_canonical_name\\tspecies_group_n_hits\\n' > ${prefix}.species_check.tsv
-    printf '%s\\t%s\\tstub\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\t0\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\t0\\n' "${meta.id}" "${meta.platform}" >> ${prefix}.species_check.tsv
+    printf 'sample\\tplatform\\tsylph_verdict\\texpected_taxids\\tsylph_top_accession\\tsylph_top_species_taxid\\tsylph_top_species_name\\tsylph_top_adjusted_ani_pct\\tsylph_top_taxonomic_abundance_pct\\tsylph_n_hits\\texpected_taxids_source\\tsylph_matched_taxid\\tsylph_top_sequence_abundance_pct\\tsylph_dbs\\tsylph_classified_pct\\tkraken2_verdict\\tkraken2_matched_taxid\\tkraken2_expected_pct\\tkraken2_classified_pct\\tkraken2_top_taxon\\tkraken2_top_pct\\tkraken2_dbs\\tkraken2_best_db\\tbracken_expected_pct\\tbracken_top_species\\tbracken_top_pct\\tspecies_group\\tspecies_group_canonical_name\\tspecies_group_n_hits\\n' > ${prefix}.species_check.tsv
+    printf '%s\\t%s\\tstub\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\t0\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\t0\\n' "${meta.id}" "${meta.platform}" >> ${prefix}.species_check.tsv
     cp ${profile} ${prefix}.sylph_pooled.tsv
     """
 }

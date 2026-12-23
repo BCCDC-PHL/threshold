@@ -18,6 +18,10 @@
 //   kraken2  optional: runs only for samples that have a kraken2 database,
 //            once per database (it takes one); SPECIES_CHECK evaluates each
 //            report against the expected taxa at any rank.
+//   bracken  re-estimates species abundances from each kraken2 report, unless
+//            --skip_bracken. Illumina only: its k-mer distributions are for reads
+//            of one fixed length. Needs distributions in the kraken2 database; a
+//            database without them just gets no Bracken results.
 //
 // Skipped for `amplicon_16s` samples: a whole-genome database recovers
 // almost nothing from ~1.5kb of one gene, so any hit would be noise.
@@ -25,15 +29,18 @@
 
 include { SYLPH_PROFILE } from '../../modules/nf-core/sylph/profile/main'
 include { KRAKEN2_KRAKEN2 } from '../../modules/nf-core/kraken2/kraken2/main'
+include { BRACKEN } from '../../modules/local/bracken/main'
 include { SPECIES_CHECK } from '../../modules/local/species_check/main'
 include { samplesheetToList } from 'plugin/nf-schema'
 include { parseProjectDbs } from './project_dbs'
 include { resolveProjectDbs } from './project_dbs'
+include { brackenDistributions } from './project_dbs'
 
 workflow SPECIES_ID {
 
     take:
     ch_clean_reads          // tuple(meta, reads)
+    ch_fastp_json           // tuple(meta, json) - fastp report on the clean Illumina reads, for their length
     ch_species_id_manifest  // path (or []) - accession -> organism/taxonomy CSV
     outdir
 
@@ -105,11 +112,38 @@ workflow SPECIES_ID {
             // order of the reports decides ties for the best database
             .map { key, reports -> tuple(key.getGroupTarget(), reports.sort { report -> report.name }) }
 
+        // bracken: one run per kraken2 report whose database has distributions.
+        // How many of the sample's databases do goes along, for the grouping.
+        def ch_bracken_by_id = channel.empty()
+        if (!params.skip_bracken) {
+            def ch_bracken_in = kraken2_out.report
+                .filter { meta, _report -> meta.platform == 'illumina' }
+                .map { meta, report ->
+                    def distributions = resolveProjectDbs(meta, project_kraken2_dbs, params.kraken2_db)
+                        .collectEntries { db -> [(file(db).name): brackenDistributions(db)] }
+                        .findAll { _name, files -> files }
+                    tuple(meta.id, meta + [bracken_n_dbs: distributions.size()], report, distributions[meta.kraken2_db])
+                }
+                .filter { _id, _meta, _report, distributions -> distributions }
+                .combine(ch_fastp_json.map { meta, json -> tuple(meta.id, json) }, by: 0)
+                .map { _id, meta, report, distributions, json -> tuple(meta, report, json, distributions) }
+
+            def bracken_out = BRACKEN(ch_bracken_in)
+            ch_multiqc_files = ch_multiqc_files.mix(bracken_out.report)
+            ch_bracken_by_id = bracken_out.report
+                .map { meta, report -> tuple(groupKey(meta.id, meta.bracken_n_dbs), report) }
+                .groupTuple()
+                .map { key, reports -> tuple(key.getGroupTarget(), reports.sort { report -> report.name }) }
+        }
+
         def ch_check_in = sylph_profile_out.profile_out
             .map { meta, profile -> tuple(meta.id, meta, profile) }
             .join(ch_kraken2_by_id, remainder: true)
             .filter { entry -> entry[1] != null }
-            .map { _id, meta, profile, reports -> tuple(meta, profile, reports ?: []) }
+            .map { id, meta, profile, reports -> tuple(id, meta, profile, reports ?: []) }
+            .join(ch_bracken_by_id, remainder: true)
+            .filter { entry -> entry[1] != null }
+            .map { _id, meta, profile, kraken2_reports, bracken_reports -> tuple(meta, profile, kraken2_reports, bracken_reports ?: []) }
 
         def ch_project_taxids = params.project_expected_taxids ? file(params.project_expected_taxids, checkIfExists: true) : []
         // Taxa to pool as one species (E. coli / Shigella): the bundled table, or

@@ -13,6 +13,7 @@ include { paramsSummaryMap          } from 'plugin/nf-schema'
 include { samplesheetToList         } from 'plugin/nf-schema'
 include { parseProjectDbs           } from '../project_dbs'
 include { projectDbProblems         } from '../project_dbs'
+include { dbsWithoutBracken         } from '../project_dbs'
 include { projectRefProblems        } from '../project_refs'
 include { projectCriteriaProblems   } from '../project_criteria'
 include { failedTasks               } from '../failed_tasks'
@@ -178,6 +179,11 @@ workflow PIPELINE_INITIALISATION {
             def checks = projectDbProblems(sample_metas, parseProjectDbs(rows), cfg.default_db, cfg.tool, cfg.required)
             checks.warnings.each { warning -> log.warn(warning) }
             db_errors.addAll(checks.errors)
+            if (cfg.tool == 'kraken2' && !params.skip_bracken) {
+                dbsWithoutBracken(sample_metas, parseProjectDbs(rows), cfg.default_db).each { db ->
+                    log.warn("The kraken2 database '${db}' has no Bracken files (database<read length>mers.kmer_distrib), so Bracken will not run on its results.")
+                }
+            }
         }
         if (db_errors) {
             error("Problem with the species-ID databases:\n  - " + db_errors.join("\n  - "))

@@ -1,0 +1,67 @@
+nextflow_process {
+
+    name "Test Process BRACKEN"
+    script "../main.nf"
+    process "BRACKEN"
+
+    tag "modules"
+    tag "modules_local"
+    tag "bracken"
+
+    // See tests/data/bracken/README.md for the sample's true composition.
+
+    test("reads left at the genus go to the species they came from, as shares of all reads") {
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id:'S1' ],
+                    file("\${projectDir}/tests/data/bracken/S1.mini.kraken2.report.txt", checkIfExists: true),
+                    file("\${projectDir}/tests/data/bracken/clean.fastp.json", checkIfExists: true),
+                    files("\${projectDir}/tests/data/bracken/distributions/*", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def rows = file(process.out.abundances.get(0).get(1).toString()).readLines()*.split('\t').collect { r -> r as List }
+            def share = rows.drop(1).collectEntries { r -> [(r[0]): r[6] as double] }
+            assert rows*.first() == ['name', 'unclassified', 'Alphus major', 'Betus solus', 'Alphus minor']
+            assert Math.abs(share['Alphus major'] - 0.6) < 0.01     // 0.215 from kraken2 alone
+            assert Math.abs(share['Alphus minor'] - 0.1) < 0.01
+            assert share['Betus solus'] == 0.2
+            assert share['unclassified'] == 0.1
+            assert rows.drop(1).every { r -> r[7] == '150' }        // the closest to 148 of 50, 150 and 250
+
+            // MultiQC takes the total from these two lines
+            def report = file(process.out.report.get(0).get(1).toString()).readLines()*.split('\t').collect { r -> r as List }
+            assert report[0][1] == '200' && report[0][5] == 'unclassified'
+            assert report[1][1] == '1800' && report[1][5] == 'root'
+        }
+    }
+
+    test("too few reads to estimate from: results without species, not a failure") {
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id:'few' ],
+                    file("\${projectDir}/tests/data/bracken/few.mini.kraken2.report.txt", checkIfExists: true),
+                    file("\${projectDir}/tests/data/bracken/clean.fastp.json", checkIfExists: true),
+                    files("\${projectDir}/tests/data/bracken/distributions/*", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assert file(process.out.abundances.get(0).get(1).toString()).readLines().size() == 2   // header + unclassified
+            assert file(process.out.report.get(0).get(1).toString()).readLines().size() == 2       // unclassified + root
+        }
+    }
+}

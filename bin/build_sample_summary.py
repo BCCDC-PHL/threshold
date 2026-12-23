@@ -44,6 +44,9 @@ STAGE_COLUMNS = {
         "kraken2_classified_pct",
         "kraken2_top_taxon",
         "kraken2_dbs",
+        "bracken_expected_pct",
+        "bracken_top_species",
+        "bracken_top_pct",
     ],
     "assembly": [
         "assembler",
