@@ -5,9 +5,8 @@ What each stage of the pipeline does, and the parameters that control it. See
 [testing.md](testing.md) for method rationale, validation status and known
 caveats.
 
-1. **Read QC & trimming** — [`FastQC`](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/)
-   plus [`fastp`](https://github.com/OpenGene/fastp) (Illumina) /
-   [`fastplong`](https://github.com/OpenGene/fastp) (Nanopore), run on both the
+1. **Read QC & trimming** — [`fastp`](https://github.com/OpenGene/fastp) (Illumina) /
+   [`fastplong`](https://github.com/OpenGene/fastplong) (Nanopore), run on both the
    raw reads and again on the final trimmed/dehosted reads that flow downstream.
 2. **Host read removal (dehosting)** — [`minimap2`](https://github.com/lh3/minimap2)
    against a host reference (`--dehost_reference`); toggle with `--skip_dehosting`.

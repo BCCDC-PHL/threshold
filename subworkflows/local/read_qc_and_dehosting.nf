@@ -2,18 +2,17 @@
 // Read QC + dehosting: everything that runs on every sample before any
 // species-ID or assembly touches the reads.
 //
-// FASTQC/FASTP/FASTPLONG each run twice - once on the raw input reads, and
+// FASTP (Illumina) / FASTPLONG (Nanopore) run twice - once on the raw input reads, and
 // again on the final (trimmed + dehosted) reads that flow to every
-// downstream analysis - via module aliasing (FASTQC_RAW/FASTQC_FINAL etc.),
+// downstream analysis - via module aliasing (FASTP_TRIM/FASTP_FINAL_QC etc.),
 // the standard nf-core idiom for invoking the same process twice with
-// different roles in one workflow (see e.g. nf-core/rnaseq's
-// FASTQC_RAW/FASTQC_TRIM). There's no cleaner alternative to aliasing for
+// different roles in one workflow (nf-core/rnaseq does
+// the same with its read QC). There's no cleaner alternative to aliasing for
 // this - it's the recommended pattern, not a workaround.
 //
 // The final pass is measurement-only by construction, not by convention:
-// FASTQC never modifies reads, so re-running it on the final reads is
-// inherently safe. FASTP/FASTPLONG do modify reads by design (that's the
-// point of the first pass), so the final pass uses their built-in
+// FASTP/FASTPLONG modify reads by design (that's the point of the first
+// pass), so the final pass uses their built-in
 // `discard_trimmed_pass: true` (a real, tested, documented nf-core module
 // option - "use fastp for the output report only") - no trimmed-reads
 // output is ever written, so there is nothing from this pass that could
@@ -21,8 +20,6 @@
 // fastp/fastplong would otherwise have changed.
 //
 
-include { FASTQC as FASTQC_RAW     } from '../../modules/nf-core/fastqc/main'
-include { FASTQC as FASTQC_FINAL   } from '../../modules/nf-core/fastqc/main'
 include { FASTP as FASTP_TRIM      } from '../../modules/nf-core/fastp/main'
 include { FASTP as FASTP_FINAL_QC  } from '../../modules/nf-core/fastp/main'
 include { FASTPLONG as FASTPLONG_TRIM     } from '../../modules/nf-core/fastplong/main'
@@ -37,9 +34,9 @@ workflow READ_QC_AND_DEHOSTING {
 
     main:
 
-    // One report per sample and tool for MultiQC: fastp / fastplong from the first
-    // pass (it has the figures before and after trimming) and FastQC on the
-    // final reads. The other reports are only published.
+    // One report per sample for MultiQC: fastp / fastplong from the first pass,
+    // which has the figures before and after trimming. The final pass is only
+    // published.
     def ch_multiqc_files = channel.empty()
 
     // meta.platform / meta.sample_type come straight from the samplesheet.
@@ -58,11 +55,6 @@ workflow READ_QC_AND_DEHOSTING {
             seed: "sample\tplatform\tsample_type\tsamplesheet_expected_taxid\tproject_id\ttags\n",
             newLine: true
         )
-
-    //
-    // MODULE: Run FastQC on the raw input reads.
-    //
-    FASTQC_RAW(ch_reads)
 
     //
     // Split reads by platform for platform-specific trimming/QC tools.
@@ -122,9 +114,6 @@ workflow READ_QC_AND_DEHOSTING {
     // Final QC pass on the reads that flow to every downstream analysis -
     // see the measurement-only note above.
     //
-    def fastqc_final_out = FASTQC_FINAL(ch_clean_reads)
-    ch_multiqc_files = ch_multiqc_files.mix(fastqc_final_out.zip)
-
     def ch_clean_reads_by_platform = ch_clean_reads.branch { meta, _reads ->
         long_reads:  meta.platform == 'nanopore'
         short_reads: meta.platform == 'illumina'

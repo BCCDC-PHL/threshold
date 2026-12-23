@@ -18,12 +18,6 @@
                 "FASTP_TRIM": {
                     "fastp": "1.3.6"
                 },
-                "FASTQC_FINAL": {
-                    "fastqc": "0.12.1"
-                },
-                "FASTQC_RAW": {
-                    "fastqc": "0.12.1"
-                },
                 "KRAKEN2_KRAKEN2": {
                     "kraken2": "2.1.6",
                     "pigz": 2.8
@@ -70,11 +64,6 @@
                 "by_sample/SAMPLE_ONT/reads_qc/fastplong/SAMPLE_ONT_final.fastplong.html",
                 "by_sample/SAMPLE_ONT/reads_qc/fastplong/SAMPLE_ONT_final.fastplong.json",
                 "by_sample/SAMPLE_ONT/reads_qc/fastplong/SAMPLE_ONT_final.fastplong.log",
-                "by_sample/SAMPLE_ONT/reads_qc/fastqc",
-                "by_sample/SAMPLE_ONT/reads_qc/fastqc/SAMPLE_ONT_final_fastqc.html",
-                "by_sample/SAMPLE_ONT/reads_qc/fastqc/SAMPLE_ONT_final_fastqc.zip",
-                "by_sample/SAMPLE_ONT/reads_qc/fastqc/SAMPLE_ONT_raw_fastqc.html",
-                "by_sample/SAMPLE_ONT/reads_qc/fastqc/SAMPLE_ONT_raw_fastqc.zip",
                 "by_sample/SAMPLE_ONT/species_id",
                 "by_sample/SAMPLE_ONT/species_id/SAMPLE_ONT.species_check.tsv",
                 "by_sample/SAMPLE_ONT/species_id/SAMPLE_ONT.sylph_pooled.tsv",
@@ -106,15 +95,6 @@
                 "by_sample/SAMPLE_PE/reads_qc/fastp/SAMPLE_PE_final.fastp.html",
                 "by_sample/SAMPLE_PE/reads_qc/fastp/SAMPLE_PE_final.fastp.json",
                 "by_sample/SAMPLE_PE/reads_qc/fastp/SAMPLE_PE_final.fastp.log",
-                "by_sample/SAMPLE_PE/reads_qc/fastqc",
-                "by_sample/SAMPLE_PE/reads_qc/fastqc/SAMPLE_PE_final_1_fastqc.html",
-                "by_sample/SAMPLE_PE/reads_qc/fastqc/SAMPLE_PE_final_1_fastqc.zip",
-                "by_sample/SAMPLE_PE/reads_qc/fastqc/SAMPLE_PE_final_2_fastqc.html",
-                "by_sample/SAMPLE_PE/reads_qc/fastqc/SAMPLE_PE_final_2_fastqc.zip",
-                "by_sample/SAMPLE_PE/reads_qc/fastqc/SAMPLE_PE_raw_1_fastqc.html",
-                "by_sample/SAMPLE_PE/reads_qc/fastqc/SAMPLE_PE_raw_1_fastqc.zip",
-                "by_sample/SAMPLE_PE/reads_qc/fastqc/SAMPLE_PE_raw_2_fastqc.html",
-                "by_sample/SAMPLE_PE/reads_qc/fastqc/SAMPLE_PE_raw_2_fastqc.zip",
                 "by_sample/SAMPLE_PE/species_id",
                 "by_sample/SAMPLE_PE/species_id/SAMPLE_PE.species_check.tsv",
                 "by_sample/SAMPLE_PE/species_id/SAMPLE_PE.sylph_pooled.tsv",
@@ -305,7 +285,7 @@
                 "species_check_summary.tsv:md5,4cc064b6d62023d012641a411e9f8e15"
             ]
         ],
-        "timestamp": "2026-12-23T08:44:43.826746767",
+        "timestamp": "2026-12-23T09:32:53.621669996",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.4"

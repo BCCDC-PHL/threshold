@@ -1,5 +1,4 @@
 .DS_Store
-summary/multiqc/multiqc_data/fastqc_top_overrepresented_sequences_table.txt
 summary/multiqc/multiqc_data/multiqc.parquet
 summary/multiqc/multiqc_data/multiqc.log
 summary/multiqc/multiqc_data/multiqc_data.json
@@ -8,7 +7,6 @@ summary/multiqc/multiqc_data/multiqc_software_versions.txt
 summary/multiqc/multiqc_data/llms-full.txt
 summary/multiqc/multiqc_plots/{svg,pdf,png}/*.{svg,pdf,png}
 summary/multiqc/multiqc_report.html
-by_sample/**/*_fastqc.{html,zip}
 run_info/pipeline_info/*.{html,json,txt,yml}
 by_sample/**/*.fastp.html
 by_sample/**/*.fastplong.html
