@@ -32,6 +32,12 @@ fn_clean_exts:
     module: [busco, checkm2, quast]
 fn_clean_trim: []
 
+# Open on percentages. The species and BUSCO graphs are set in
+# subworkflows/local/multiqc_config.nf, as their IDs depend on the run.
+custom_plot_config:
+  fastp_filtered_reads_plot:
+    cpswitch_c_active: false
+
 # fastp's name for a sample otherwise comes from its command line, and fastplong
 # has the same title for every sample.
 use_filename_as_sample_name:

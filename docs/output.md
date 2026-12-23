@@ -78,13 +78,15 @@ duplicated; a group's `sample_summary.csv` lists which samples to look at.
 
 ### MultiQC reports
 
+The fastp, Bracken, kraken2 and BUSCO bar graphs open on percentages; the button above each one switches to counts.
+
 Every tool uses the sample ID as the name, so General Statistics has one row per
 sample. The figures are:
 
 - **fastp / fastplong:** from the trimming step. The quality, GC and N plots have
   buttons for before and after trimming. The effect of dehosting isn't in the
   report: see `dehost_summary.tsv` and `sample_summary.csv`.
-- **Kraken2:** one section per database.
+- **Bracken, Kraken2:** one section each per database.
 - **QUAST, CheckM2, BUSCO:** assembled isolates.
 
 The final fastp / fastplong pass, on the trimmed and dehosted reads, is published
