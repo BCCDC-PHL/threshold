@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/dfornika/threshold/refs/heads/main/docs/images/threshold.png" width="300" alt="Accessibility Description" />
+  <img src="https://raw.githubusercontent.com/BCCDC-PHL/threshold/refs/heads/main/docs/images/threshold.png" width="300" alt="Accessibility Description" />
 </p>
 
 ## Introduction
