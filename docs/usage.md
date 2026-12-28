@@ -199,7 +199,7 @@ tally_species_calls.py run1/summary/sample_summary.csv run2/summary/sample_summa
 
 Only samples with something to check against are counted (their own `expected_taxid`, or their project's). The expected taxa are the ground truth, so the tallies are only as good as those labels, and a taxid above species rank makes `match` a weaker statement. A sample that appears in several files is counted once per file. Summaries from before the columns were renamed (`species_check`, `species_check_kraken2_verdict`) can be mixed with current ones; a file with neither name for a verdict is an error.
 
-**Resources:** each kraken2 task loads its whole database into memory (the module's default request is 72 GB). Many samples at once on one node may need `--memory-mapping` (`ext.args` for `KRAKEN2_KRAKEN2` in a custom config), which lets them share the operating system's cache, or a lower concurrency (`maxForks`).
+**Resources:** each kraken2 task loads its whole database into memory, so its memory request is worked out from the size of the database's `hash.k2d`: that + 10%, plus 8 GB (8 GB more on each retry). A 100 GB database needs about 118 GB per task. If you set `resourceLimits`, the request is capped at that limit, so the limit must be higher than your largest database needs, or the task will use more memory than it asked for. Many samples at once on one node may need `--memory-mapping` (`ext.args` for `KRAKEN2_KRAKEN2` in a custom config), which lets them share the operating system's cache, or a lower concurrency (`maxForks`).
 
 ## Species groups
 
