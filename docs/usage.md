@@ -135,11 +135,11 @@ Two classifiers screen each sample (except `amplicon_16s` ones, which a whole-ge
 
 One tool decides each sample's species verdict (`species_verdict`). The default depends on the `sample_type`:
 
-| Method    | Verdict                                                                                                                      | Default for         |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `sylph`   | sylph's top hit is in the expected taxa                                                                                      | everything else     |
-| `kraken2` | enough of the classified reads are in the expected taxa (see [the kraken2 verdict](#the-kraken2-verdict))                    | `amplicon_targeted` |
-| `none`    | none (`not_checked`)                                                                                                         | `amplicon_16s`      |
+| Method    | Verdict                                                                                                   | Default for         |
+| --------- | --------------------------------------------------------------------------------------------------------- | ------------------- |
+| `sylph`   | sylph's top hit is in the expected taxa                                                                   | everything else     |
+| `kraken2` | enough of the classified reads are in the expected taxa (see [the kraken2 verdict](#the-kraken2-verdict)) | `amplicon_targeted` |
+| `none`    | none (`not_checked`)                                                                                      | `amplicon_16s`      |
 
 sylph needs reads from across the genome, so it finds nothing in a targeted panel, however deep: with simulated _M. tuberculosis_ reads it needed between 20 and 30% of the genome covered.
 
