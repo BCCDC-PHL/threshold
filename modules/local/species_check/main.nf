@@ -38,6 +38,7 @@ process SPECIES_CHECK {
         --sample ${meta.id} \\
         --platform ${meta.platform} \\
         --sample-type ${meta.sample_type} \\
+        --species-id-method ${meta.species_id_method ?: 'sylph'} \\
         ${expected_arg} \\
         ${project_arg} \\
         ${groups_arg} \\
@@ -53,8 +54,8 @@ process SPECIES_CHECK {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    printf 'sample\\tplatform\\tsylph_verdict\\texpected_taxids\\tsylph_top_accession\\tsylph_top_species_taxid\\tsylph_top_species_name\\tsylph_top_adjusted_ani_pct\\tsylph_top_taxonomic_abundance_pct\\tsylph_n_hits\\texpected_taxids_source\\tsylph_matched_taxid\\tsylph_top_sequence_abundance_pct\\tsylph_dbs\\tsylph_classified_pct\\tkraken2_verdict\\tkraken2_matched_taxid\\tkraken2_expected_pct\\tkraken2_classified_pct\\tkraken2_top_taxon\\tkraken2_top_pct\\tkraken2_dbs\\tkraken2_best_db\\tbracken_expected_pct\\tbracken_top_species\\tbracken_top_pct\\tspecies_group\\tspecies_group_canonical_name\\tspecies_group_n_hits\\n' > ${prefix}.species_check.tsv
-    printf '%s\\t%s\\tstub\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\t0\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\t0\\n' "${meta.id}" "${meta.platform}" >> ${prefix}.species_check.tsv
+    printf 'sample\\tplatform\\tsylph_verdict\\texpected_taxids\\tsylph_top_accession\\tsylph_top_species_taxid\\tsylph_top_species_name\\tsylph_top_adjusted_ani_pct\\tsylph_top_taxonomic_abundance_pct\\tsylph_n_hits\\texpected_taxids_source\\tsylph_matched_taxid\\tsylph_top_sequence_abundance_pct\\tsylph_dbs\\tsylph_classified_pct\\tkraken2_verdict\\tkraken2_matched_taxid\\tkraken2_expected_pct\\tkraken2_classified_pct\\tkraken2_top_taxon\\tkraken2_top_pct\\tkraken2_dbs\\tkraken2_best_db\\tbracken_expected_pct\\tbracken_top_species\\tbracken_top_pct\\tspecies_group\\tspecies_group_canonical_name\\tspecies_group_n_hits\\tspecies_id_method\\tspecies_verdict\\tspecies_top_name\\tspecies_top_pct\\tspecies_top_canonical_name\\n' > ${prefix}.species_check.tsv
+    printf '%s\\t%s\\tstub\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\t0\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\t0\\t%s\\tstub\\tNA\\tNA\\tNA\\n' "${meta.id}" "${meta.platform}" "${meta.species_id_method ?: 'sylph'}" >> ${prefix}.species_check.tsv
     cp ${profile} ${prefix}.sylph_pooled.tsv
     """
 }

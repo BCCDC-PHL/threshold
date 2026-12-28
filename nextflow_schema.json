@@ -292,6 +292,16 @@
                     "help_text": "A project listed in this file is screened ONLY against the databases listed for it, not --kraken2_db; use the reserved value 'default' as a kraken2_db to include --kraken2_db as well. Samples whose project isn't listed (or that have none) use --kraken2_db. Unlike sylph, kraken2 runs once per database, and the species check keeps the best verdict (a viral sample is expected to be unclassified in a bacterial database). Relative paths are resolved from the directory you launch the pipeline in.",
                     "fa_icon": "fas fa-database"
                 },
+                "project_species_id_methods": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "mimetype": "text/csv",
+                    "schema": "assets/schema_project_species_id_methods.json",
+                    "description": "Optional CSV of project_id,species_id_method: which tool decides each project's species verdict (sylph, kraken2 or none).",
+                    "help_text": "Projects that aren't listed use the default for the sample's sample_type: kraken2 for amplicon_targeted, none for amplicon_16s, sylph for everything else. Both tools run either way. There is no falling back from one to the other. kraken2 needs a kraken2 database for the project's samples.",
+                    "fa_icon": "fas fa-vial"
+                },
                 "skip_bracken": {
                     "type": "boolean",
                     "default": false,

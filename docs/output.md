@@ -210,7 +210,17 @@ kraken2, if run) found with the taxa the sample should be.
 | `expected_taxids`        | The NCBI taxids the sample was checked against, `;`-separated: its own `expected_taxid` if the samplesheet gave one, else its project's (`--project_expected_taxids`). `NA` if none. |
 | `expected_taxids_source` | Where they came from: `sample`, `project` or `NA`.                                                                                                                                   |
 
-**sylph** (the verdict that gates speccheck)
+**Result**, from the tool that decides for the sample ([how it's chosen](usage.md#which-tool-decides))
+
+| Column                       | Meaning                                                                                                                                                                       |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `species_id_method`          | The tool that decides: `sylph`, `kraken2` or `none`.                                                                                                                          |
+| `species_verdict`            | That tool's verdict (`sylph_verdict` or `kraken2_verdict`), or `not_checked` for `none`. For isolates, speccheck only runs if it's `match` or `not_checked`.                    |
+| `species_top_name`           | The most abundant species: sylph's, or for `kraken2`, Bracken's if it ran, else kraken2's. The best one of the pool when in a species group.                                  |
+| `species_top_pct`            | That species' percentage of **all** reads, whichever the tool. (`kraken2_top_pct` and `bracken_top_pct` are percentages of the classified reads.) For a species group, the sum. |
+| `species_top_canonical_name` | The species speccheck and BUSCO use if it's in a species group, or `NA`.                                                                                                      |
+
+**sylph**
 
 | Column                              | Meaning                                                                                                                                                                                                        |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -226,7 +236,7 @@ kraken2, if run) found with the taxa the sample should be.
 | `sylph_dbs`                         | The sylph databases searched (file names, `;`-separated).                                                                                                                                                      |
 | `sylph_classified_pct`              | Share of all reads sylph assigned to any genome: the sum of the hits' sequence abundance.                                                                                                                      |
 
-**kraken2** (advisory; `NA` unless `--kraken2_db` is set)
+**kraken2** (`NA` for samples with no kraken2 database)
 
 | Column                   | Meaning                                                                                                      |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------ |
@@ -254,11 +264,11 @@ In `<id>.<db>.bracken.tsv`, `fraction_total_reads` is a share of **all** reads, 
 | Column                         | Meaning                                                                                |
 | ------------------------------ | -------------------------------------------------------------------------------------- |
 | `species_group`                | The group the top hit belongs to, or `NA`.                                             |
-| `species_group_canonical_name` | The species speccheck and BUSCO use for that group (e.g. _Escherichia coli_), or `NA`. |
+| `species_group_canonical_name` | The group's canonical species (e.g. _Escherichia coli_), or `NA`.                      |
 | `species_group_n_hits`         | How many sylph hits were pooled (`0` when there is no hit, `1` outside a group).       |
 
 The summary has all of the above except `kraken2_matched_taxid`,
-`kraken2_top_pct`, `kraken2_best_db`, `species_group_canonical_name` and
+`kraken2_top_pct`, `kraken2_best_db`, `species_top_canonical_name`, `species_group_canonical_name` and
 `species_group_n_hits`.
 
 ### Assembly: `assembly_summary.tsv`
