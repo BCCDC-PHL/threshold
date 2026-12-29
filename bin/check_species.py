@@ -66,6 +66,15 @@ expected taxid is below species, where Bracken stops, or when Bracken had too fe
 reads to estimate from. bracken_expected_pct is NA in those cases and the verdict
 used kraken2_expected_pct. The classified share is always kraken2's.
 
+The sample's own verdict is the one of the tool that --species-id-method names,
+in species_verdict, with that tool's top species and its share of ALL reads
+(species_top_name, species_top_pct), so both mean the same whichever tool it was:
+  sylph    sylph's verdict and top species
+  kraken2  kraken2's verdict; the top species is Bracken's where there is a Bracken
+           report, else kraken2's. NA without a kraken2 report.
+  none     not_checked; the top species is sylph's
+There is no falling back to the other tool.
+
 Species groups (--species-groups): taxa that sylph (and kraken2) cannot reliably
 tell apart - E. coli and Shigella being the usual example, genomically one
 species - are listed together (group, taxid, and the canonical species name).
@@ -132,8 +141,12 @@ OUTPUT_FIELDS = [
     "species_group",
     "species_group_canonical_name",
     "species_group_n_hits",
+    "species_id_method",
+    "species_verdict",
+    "species_top_name",
+    "species_top_pct",
+    "species_top_canonical_name",
 ]
-
 
 
 def load_manifest(path):
@@ -396,7 +409,30 @@ def bracken_can_count(kraken2_report, expected):
     return True
 
 
-def evaluate_kraken2(report, bracken, expected, sample_type, min_expected, min_classified, min_metagenomic):
+def top_species(report, total, groups):
+    """The most abundant species in a kraken2 or Bracken report, with species in
+    the same group pooled as for sylph: (name of the pool's best species, its
+    share of `total` reads in percent, the group's canonical species or None).
+    None if there are no species."""
+    pools = {}
+    for entry in report["entries"]:
+        if entry["rank"] != "S" or not entry["clade"]:
+            continue
+        taxa, parent = {entry["taxid"]}, entry["parent"]
+        while parent is not None:
+            taxa.add(report["entries"][parent]["taxid"])
+            parent = report["entries"][parent]["parent"]
+        group = group_for(taxa, groups)
+        pool = pools.setdefault(group["name"] if group else ("species", entry["taxid"]), {"group": group, "entries": []})
+        pool["entries"].append(entry)
+    if not pools:
+        return None
+    top = max(pools.values(), key=lambda p: sum(e["clade"] for e in p["entries"]))
+    best = max(top["entries"], key=lambda e: e["clade"])
+    return best["name"], 100.0 * sum(e["clade"] for e in top["entries"]) / total, top["group"]["species_name"] if top["group"] else None
+
+
+def evaluate_kraken2(report, bracken, expected, sample_type, min_expected, min_classified, min_metagenomic, groups=()):
     """The verdict on one database's result. bracken: Bracken's report for it, or
     None; the expected taxa's share is taken from there if it can be."""
     total, classified = report["total"], report["classified"]
@@ -412,9 +448,11 @@ def evaluate_kraken2(report, bracken, expected, sample_type, min_expected, min_c
         "bracken_expected_pct": None,
         "bracken_top_species": NA,
         "bracken_top_pct": None,
+        "top_species": top_species(report, total, groups),
     }
     bracken_species = [e for e in bracken["entries"] if e["rank"] == "S"] if bracken else []
     if bracken_species:
+        result["top_species"] = top_species(bracken, total, groups)
         bracken_top = max(bracken_species, key=lambda e: e["clade"])
         result["bracken_top_species"] = bracken_top["name"]
         result["bracken_top_pct"] = 100.0 * bracken_top["clade"] / bracken["classified"]
@@ -448,18 +486,19 @@ def kraken2_db_name(path, sample):
     return name.removeprefix(sample + ".")
 
 
-def check_kraken2(paths, bracken_paths, sample, expected, sample_type, min_expected, min_classified, min_metagenomic):
+def check_kraken2(paths, bracken_paths, sample, expected, sample_type, min_expected, min_classified, min_metagenomic, groups=()):
     """Evaluate each database's report; the best verdict decides the values reported.
-    Returns the kraken2_* and bracken_* output fields (NA when there are no reports)."""
+    Returns the kraken2_* and bracken_* output fields (NA when there are no reports),
+    and the top species (see top_species; None if there isn't one)."""
     if not paths:
-        return [NA] * 11
+        return [NA] * 11, None
     bracken_reports = {os.path.basename(p): p for p in bracken_paths}
     results = []
     for path in paths:
         db = kraken2_db_name(path, sample)
         bracken_path = bracken_reports.get(f"{sample}.{db}{BRACKEN_REPORT_SUFFIX}")
         bracken = parse_kraken2_report(bracken_path) if bracken_path else None
-        r = evaluate_kraken2(parse_kraken2_report(path), bracken, expected, sample_type, min_expected, min_classified, min_metagenomic)
+        r = evaluate_kraken2(parse_kraken2_report(path), bracken, expected, sample_type, min_expected, min_classified, min_metagenomic, groups)
         r["db"] = db
         results.append(r)
     best = min(results, key=lambda r: (KRAKEN2_VERDICT_ORDER.index(r["verdict"]), -(r.get("verdict_pct") or 0), -r["classified_pct"]))
@@ -479,7 +518,7 @@ def check_kraken2(paths, bracken_paths, sample, expected, sample_type, min_expec
         fmt(best["bracken_expected_pct"]),
         best["bracken_top_species"],
         fmt(best["bracken_top_pct"]),
-    ]
+    ], best["top_species"]
 
 
 def main():
@@ -487,6 +526,7 @@ def main():
     ap.add_argument("--sample", required=True)
     ap.add_argument("--platform", required=True)
     ap.add_argument("--sample-type", required=True)
+    ap.add_argument("--species-id-method", choices=["sylph", "kraken2", "none"], default="sylph", help="the tool whose verdict is the sample's species_verdict")
     ap.add_argument("--expected-taxid", default="", help="the sample's own expected taxid (samplesheet); takes precedence over the project's")
     ap.add_argument("--project-id", default="", help="the sample's project_id")
     ap.add_argument("--sylph-dbs", default="", help="names of the sylph databases the sample was profiled against (recorded in the output)")
@@ -527,6 +567,18 @@ def main():
     top_entry = entries[0] if entries else None
     top = top_entry["top"] if top_entry else None
     group = top_entry["group"] if top_entry else None
+
+    kraken2_fields, kraken2_top = check_kraken2(
+        args.kraken2_report, args.bracken_report, args.sample, expand_expected(expected, groups), args.sample_type,
+        args.kraken2_min_expected_pct, args.kraken2_min_classified_pct, args.kraken2_min_metagenomic_pct, groups,
+    )
+    if args.species_id_method == "kraken2":
+        species_verdict, species_top = kraken2_fields[0], kraken2_top
+    else:
+        species_verdict = "not_checked" if args.species_id_method == "none" else verdict
+        species_top = (top["species_name"], top_entry["sequence_abundance"], group["species_name"] if group else None) if top else None
+    top_name, top_pct, top_canonical = species_top or (NA, None, None)
+
     fields = [
         args.sample,
         args.platform,
@@ -543,13 +595,15 @@ def main():
         f"{top_entry['sequence_abundance']:.4g}" if top else NA,
         args.sylph_dbs or NA,
         f"{sum(h['sequence_abundance'] for h in hits):.4g}",
-    ] + check_kraken2(
-        args.kraken2_report, args.bracken_report, args.sample, expand_expected(expected, groups), args.sample_type,
-        args.kraken2_min_expected_pct, args.kraken2_min_classified_pct, args.kraken2_min_metagenomic_pct,
-    ) + [
+    ] + kraken2_fields + [
         group["name"] if group else NA,
         (group["species_name"] or NA) if group else NA,
         str(len(top_entry["hits"])) if top_entry else "0",
+        args.species_id_method,
+        species_verdict,
+        top_name,
+        NA if top_pct is None else f"{top_pct:.4g}",
+        top_canonical or NA,
     ]
     if len(fields) != len(OUTPUT_FIELDS):
         sys.exit(f"internal error: {len(fields)} values for {len(OUTPUT_FIELDS)} output columns")

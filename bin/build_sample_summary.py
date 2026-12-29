@@ -27,6 +27,10 @@ STAGE_COLUMNS = {
     "species_check": [
         "expected_taxids",
         "expected_taxids_source",
+        "species_id_method",
+        "species_verdict",
+        "species_top_name",
+        "species_top_pct",
         "sylph_verdict",
         "sylph_matched_taxid",
         "sylph_top_species_name",
@@ -198,6 +202,9 @@ def main():
         ):
             for column in columns:
                 out[column] = stage_rows.get(column, NA)
+        # Never classified, so not in the species-check table.
+        if row["sample_type"] == "amplicon_16s":
+            out["species_id_method"] = "none"
         writer.writerow(out)
 
 

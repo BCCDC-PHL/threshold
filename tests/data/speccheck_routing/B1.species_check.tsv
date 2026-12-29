@@ -1,2 +1,2 @@
-sample	platform	sylph_verdict	expected_taxids	sylph_top_accession	sylph_top_species_taxid	sylph_top_species_name
-B1	illumina	match	NA	NA	562	Escherichia coli
+sample	platform	sylph_verdict	expected_taxids	sylph_top_accession	sylph_top_species_taxid	sylph_top_species_name	species_verdict	species_top_name
+B1	illumina	match	NA	NA	562	Escherichia coli	match	Escherichia coli

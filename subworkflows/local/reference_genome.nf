@@ -29,7 +29,7 @@ include { samplesheetToList      } from 'plugin/nf-schema'
 include { parseProjectRefs       } from './project_refs'
 include { pickReference          } from './project_refs'
 include { isAssemblyAccession    } from './project_refs'
-include { parseSpeciesCheck ; speciesCheckConsistent ; speciesCheckValue } from './species_check_table'
+include { parseSpeciesCheck ; speciesCheckValue ; sylphConsistent } from './species_check_table'
 
 // True when a stage that needs a reference is on.
 def referenceNeeded() {
@@ -50,7 +50,8 @@ workflow REFERENCE_GENOME {
         .filter { meta, _reads -> meta.sample_type == 'isolate' && referenceNeeded() }
         .map { meta, _reads -> tuple(meta.id, meta) }
 
-    // Observed accession from the species check, only where it's consistent
+    // Observed accession from the species check (sylph's, whichever tool decides
+    // the verdict: kraken2 doesn't name a genome), only where it's consistent
     // with the samplesheet - and only if it really is an assembly accession:
     // it comes from a database file name, so it's never treated as a path
     // (only the samplesheet's `reference` column can be a path). Join by
@@ -58,7 +59,7 @@ workflow REFERENCE_GENOME {
     // points need not be identical.
     def ch_observed = ch_species_check.map { meta, file ->
         def row = parseSpeciesCheck(file.text)
-        def consistent = speciesCheckConsistent(row)
+        def consistent = sylphConsistent(row)
         def accession = speciesCheckValue(row, 'sylph_top_accession')
         if (meta.sample_type == 'isolate' && referenceNeeded() && consistent && accession && !isAssemblyAccession(accession)) {
             log.warn("${meta.id}: species-ID top hit '${accession}' isn't an NCBI assembly accession, so no reference will be fetched for it")

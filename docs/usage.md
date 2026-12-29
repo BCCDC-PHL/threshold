@@ -131,6 +131,31 @@ Two classifiers screen each sample (except `amplicon_16s` ones, which a whole-ge
 - **sylph** (`--sylph_db`) always runs: it names the closest genome, which the reference-genome step needs. It runs with `--estimate-unknown`, so its `Sequence_abundance` values are shares of **all** reads and the hits can sum to less than 100% (the remainder is unclassified). `sylph_classified_pct` in the species-check output is that sum.
 - **kraken2** (`--kraken2_db`, a database directory) is optional: it runs only for samples that have a kraken2 database. Its report lists every taxon's NCBI taxid with the reads in the taxon's whole branch, so an expected taxid at any rank is a direct lookup, with no manifest needed.
 
+### Which tool decides
+
+One tool decides each sample's species verdict (`species_verdict`). The default depends on the `sample_type`:
+
+| Method    | Verdict                                                                                                   | Default for         |
+| --------- | --------------------------------------------------------------------------------------------------------- | ------------------- |
+| `sylph`   | sylph's top hit is in the expected taxa                                                                   | everything else     |
+| `kraken2` | enough of the classified reads are in the expected taxa (see [the kraken2 verdict](#the-kraken2-verdict)) | `amplicon_targeted` |
+| `none`    | none (`not_checked`)                                                                                      | `amplicon_16s`      |
+
+sylph needs reads from across the genome, so it finds nothing in a targeted panel, however deep: with simulated _M. tuberculosis_ reads it needed between 20 and 30% of the genome covered.
+
+To choose the method for a project, list it in `--project_species_id_methods`:
+
+```csv title="project_species_id_methods.csv"
+project_id,species_id_method
+some_isolate_project,kraken2
+```
+
+- Both tools run whichever one decides, and their own results are still reported.
+- There is no falling back: if the chosen tool finds nothing, the verdict says so.
+- `kraken2` needs a kraken2 database for the sample. This is checked at startup, **including for `amplicon_targeted` samples**, where it's the default.
+- For isolates, speccheck and the choice of BUSCO lineage go by the chosen tool's verdict and species. An automatically chosen reference genome always comes from sylph, if its own verdict allows it, because kraken2 doesn't name a genome.
+- `amplicon_16s` samples are never classified, whatever their project's method is.
+
 ### Databases per project
 
 Both take a per-project CSV, `--project_sylph_dbs` and `--project_kraken2_dbs`, with one row per project and database (a project can be listed several times):
@@ -164,7 +189,7 @@ E comes from [Bracken](#bracken)'s estimates where it ran on that report, becaus
 
 For `metagenomic` samples a taxon only needs to be present: `match` if E is at least `--kraken2_min_metagenomic_pct` (default 1) of the classified reads, and `low_classified` isn't applied. The columns are in `species_check_summary.tsv` and, abbreviated, in `sample_summary.csv` (`kraken2_*`, `sylph_classified_pct`). The kraken2 reports are published to `kraken2/` and included in the MultiQC reports, including the per-project ones.
 
-The sylph verdict (`sylph_verdict`) is unchanged and is still what reference selection and speccheck use; the kraken2 verdict is reported alongside it, not combined with it.
+The sylph and kraken2 verdicts are both reported, not combined. One of them is the sample's own verdict: see [which tool decides](#which-tool-decides).
 
 ### Bracken
 
@@ -179,7 +204,7 @@ The results are in `by_sample/<id>/species_id/bracken/`, in a section of their o
 
 ### Comparing sylph and kraken2
 
-Both tools run on both read types and neither is weighted against the other: sylph gates, kraken2 is advisory. To collect evidence on which to trust for which data, `sample_summary.csv` has a `species_check_concordance` column relating the two verdicts:
+Both tools run on both read types, whichever one decides. To collect evidence on which to trust for which data, `sample_summary.csv` has a `species_check_concordance` column relating the two verdicts:
 
 | value            | meaning                                                               |
 | ---------------- | --------------------------------------------------------------------- |

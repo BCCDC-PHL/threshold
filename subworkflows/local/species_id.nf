@@ -23,6 +23,9 @@
 //            of one fixed length. Needs distributions in the kraken2 database; a
 //            database without them just gets no Bracken results.
 //
+// Both tools run, and one of them decides the sample's verdict: by default sylph,
+// or kraken2 for targeted amplicons (see species_id_method.nf).
+//
 // Skipped for `amplicon_16s` samples: a whole-genome database recovers
 // almost nothing from ~1.5kb of one gene, so any hit would be noise.
 //
@@ -35,6 +38,8 @@ include { samplesheetToList } from 'plugin/nf-schema'
 include { parseProjectDbs } from './project_dbs'
 include { resolveProjectDbs } from './project_dbs'
 include { brackenDistributions } from './project_dbs'
+include { parseSpeciesIdMethods } from './species_id_method'
+include { resolveSpeciesIdMethod } from './species_id_method'
 
 workflow SPECIES_ID {
 
@@ -58,6 +63,10 @@ workflow SPECIES_ID {
         // may be none (the sample is then not classified with kraken2).
         def project_sylph_dbs = parseProjectDbs(params.project_sylph_dbs ? samplesheetToList(params.project_sylph_dbs, "${projectDir}/assets/schema_project_sylph_dbs.json") : [])
         def project_kraken2_dbs = parseProjectDbs(params.project_kraken2_dbs ? samplesheetToList(params.project_kraken2_dbs, "${projectDir}/assets/schema_project_kraken2_dbs.json") : [])
+
+        // Which tool decides each sample's verdict: its project's method, or the
+        // default for its sample type.
+        def project_methods = parseSpeciesIdMethods(params.project_species_id_methods ? samplesheetToList(params.project_species_id_methods, "${projectDir}/assets/schema_project_species_id_methods.json") : [])
 
         def ch_to_classify = ch_clean_reads.filter { meta, _reads -> meta.sample_type != 'amplicon_16s' }
 
@@ -143,7 +152,7 @@ workflow SPECIES_ID {
             .map { id, meta, profile, reports -> tuple(id, meta, profile, reports ?: []) }
             .join(ch_bracken_by_id, remainder: true)
             .filter { entry -> entry[1] != null }
-            .map { _id, meta, profile, kraken2_reports, bracken_reports -> tuple(meta, profile, kraken2_reports, bracken_reports ?: []) }
+            .map { _id, meta, profile, kraken2_reports, bracken_reports -> tuple(meta + [species_id_method: resolveSpeciesIdMethod(meta, project_methods)], profile, kraken2_reports, bracken_reports ?: []) }
 
         def ch_project_taxids = params.project_expected_taxids ? file(params.project_expected_taxids, checkIfExists: true) : []
         // Taxa to pool as one species (E. coli / Shigella): the bundled table, or

@@ -21,7 +21,8 @@
 // the thresholds are assembly thresholds, and an isolate whose assembly
 // failed shouldn't get a speccheck PASS from read-level checks alone.
 //
-// Species: the NCBI species name from SPECIES_CHECK, only when it agrees with
+// Species: the NCBI species name from SPECIES_CHECK (by the tool that decides
+// for the sample, see species_id_method.nf), only when it agrees with
 // the samplesheet (`match`) or there was nothing to check against
 // (`not_checked`). For `mismatch` / `unresolved` / `no_hit` the species is in
 // doubt, so the sample is skipped with a warning rather than checked against
@@ -68,7 +69,7 @@ workflow SPECCHECK {
             def row = parseSpeciesCheck(tsv.text)
             def organism = checkedOrganism(row)
             def usable = speciesCheckConsistent(row) && organism
-            tuple(meta.id, [name: usable ? organism : null, verdict: row.sylph_verdict])
+            tuple(meta.id, [name: usable ? organism : null, verdict: row.species_verdict])
         }
 
         // Anchor on the QUAST report (one per assembled isolate) and join
