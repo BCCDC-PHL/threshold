@@ -146,6 +146,7 @@ OUTPUT_FIELDS = [
     "species_top_name",
     "species_top_pct",
     "species_top_canonical_name",
+    "expected_taxa_names",
 ]
 
 
@@ -342,6 +343,20 @@ def load_project_taxids(path, project_id):
                 if taxid and taxid not in taxids:
                     taxids.append(taxid)
     return taxids
+
+
+def taxon_names(taxids, manifest, reports):
+    """The taxids' names, in the same order. No taxonomy is needed: a kraken2
+    report names every taxon that it has reads for, at any rank, and the sylph
+    manifest names species. A taxid that neither has is given as it is."""
+    names = {}
+    for path in reports:
+        for entry in parse_kraken2_report(path)["entries"]:
+            names.setdefault(entry["taxid"], entry["name"])
+    for entry in manifest.values():
+        if entry.get("species_taxid") and entry.get("species_name"):
+            names.setdefault(entry["species_taxid"], entry["species_name"])
+    return [names.get(taxid, taxid) for taxid in taxids]
 
 
 KRAKEN2_REPORT_SUFFIX = ".kraken2.report.txt"
@@ -555,7 +570,8 @@ def main():
         ap.error("--manifest is required when there are expected taxids: sylph's output has no taxonomy to compare against")
 
     groups = load_groups(args.species_groups)
-    hits = load_hits(args.profile, load_manifest(args.manifest), groups)
+    manifest = load_manifest(args.manifest)
+    hits = load_hits(args.profile, manifest, groups)
     entries = pool_hits(hits)
     verdict, matched = verdict_for(entries, expected, args.sample_type)
 
@@ -604,6 +620,7 @@ def main():
         top_name,
         NA if top_pct is None else f"{top_pct:.4g}",
         top_canonical or NA,
+        ";".join(taxon_names(expected, manifest, args.kraken2_report)) or NA,
     ]
     if len(fields) != len(OUTPUT_FIELDS):
         sys.exit(f"internal error: {len(fields)} values for {len(OUTPUT_FIELDS)} output columns")

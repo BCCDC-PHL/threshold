@@ -616,7 +616,8 @@ length (everything else `NA`).
 
 A skipped task isn't silent. When the run ends the pipeline logs a warning
 naming each one and writes `summary/failed_tasks.tsv` (process, tag, exit
-status, attempts, work directory; header only if nothing failed). The run still
+status, attempts, work directory, last lines printed; header only if nothing
+failed), with their logs in `summary/failed_task_logs/`. The run still
 reports success, so check that file after a run with many samples. The
 sample's row in `sample_summary.csv` simply has no values for the missing steps.
 

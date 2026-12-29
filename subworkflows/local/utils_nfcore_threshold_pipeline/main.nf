@@ -20,6 +20,7 @@ include { projectCriteriaProblems   } from '../project_criteria'
 include { failedTasks               } from '../failed_tasks'
 include { failedTasksTsv            } from '../failed_tasks'
 include { parseTrace                } from '../failed_tasks'
+include { saveTaskLogs              } from '../failed_tasks'
 include { paramsHelp                } from 'plugin/nf-schema'
 include { completionEmail           } from '../../nf-core/utils_nfcore_pipeline'
 include { completionSummary         } from '../../nf-core/utils_nfcore_pipeline'
@@ -268,12 +269,12 @@ workflow PIPELINE_COMPLETION {
         // beside the other summary tables.
         def trace = file(trace_file)
         if (trace.exists()) {
-            def failed = failedTasks(parseTrace(trace.text))
             file("${outdir}/summary").mkdirs()
+            def failed = saveTaskLogs(failedTasks(parseTrace(trace.text)), file("${outdir}/summary/failed_task_logs"))
             file("${outdir}/summary/failed_tasks.tsv").text = failedTasksTsv(failed)
             if (failed) {
                 log.warn("${failed.size()} task(s) failed and were skipped, so those samples are missing results from those steps - see ${outdir}/summary/failed_tasks.tsv:\n" +
-                    failed.collect { task -> "  ${task.process} (${task.tag}), exit ${task.exit}" }.join('\n'))
+                    failed.collect { task -> "  ${task.process} (${task.tag}), exit ${task.exit}" + (task.message ? ": ${task.message}" : '') }.join('\n'))
             }
         }
 

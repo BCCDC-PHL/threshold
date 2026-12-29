@@ -26,6 +26,7 @@ include { SAMTOOLS_FAIDX    } from '../../modules/nf-core/samtools/faidx/main'
 include { MINIMAP2_ALIGN    } from '../../modules/nf-core/minimap2/align/main'
 include { RIKER_MULTI       } from '../../modules/nf-core/riker/multi/main'
 include { ALIGNMENT_SUMMARY } from '../../modules/local/alignment_summary/main'
+include { referenceName     } from './project_refs'
 
 workflow ALIGNMENT_QC {
 
@@ -103,10 +104,11 @@ workflow ALIGNMENT_QC {
         //
         def ch_summary_in = riker_out.wgs_metrics
             .map { meta, wgs -> tuple(meta.id, meta, wgs) }
+            .join(ch_ref_by_id.map { id, ref -> tuple(id, referenceName(ref.name)) })
             .join(riker_out.alignment_metrics.map { meta, aln -> tuple(meta.id, aln) }, remainder: true)
             .join(riker_out.isize_metrics.map { meta, isize -> tuple(meta.id, isize) }, remainder: true)
             .filter { entry -> entry[1] != null }   // samples with WGS metrics only
-            .map { _id, meta, wgs, aln, isize -> tuple(meta, wgs, aln ?: [], isize ?: []) }
+            .map { _id, meta, wgs, reference, aln, isize -> tuple(meta, reference, wgs, aln ?: [], isize ?: []) }
 
         def alignment_summary_out = ALIGNMENT_SUMMARY(ch_summary_in)
 

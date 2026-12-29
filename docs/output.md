@@ -29,8 +29,11 @@ stay identifiable if you move them.
 - `speccheck/` - speccheck's `report.csv`, `report.full.csv` and `report.html`:
   each assembled isolate against the QC criteria for its species.
 - `failed_tasks.tsv` - the tasks that failed and were skipped: process, tag
-  (the sample), exit status, attempts and work directory. Header only when
-  nothing failed. See [failures](usage.md#failures-dont-stop-the-run).
+  (the sample), exit status, attempts, work directory and the end of what it
+  printed. Header only when nothing failed. See
+  [failures](usage.md#failures-dont-stop-the-run).
+- `failed_task_logs/` - what each of those tasks printed, as
+  `<process>.<tag>.log`. Only if there are any.
 - `stage_tables/` - the per-stage tables behind `sample_summary.csv`, one row
   per sample: `dehost_summary.tsv`, `depth_summary.tsv`, `species_check_summary.tsv`,
   `assembly_summary.tsv` (isolates) and `alignment_summary.tsv` (isolates with
@@ -208,6 +211,7 @@ kraken2, if run) found with the taxa the sample should be.
 | Column                   | Meaning                                                                                                                                                                              |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `expected_taxids`        | The NCBI taxids the sample was checked against, `;`-separated: its own `expected_taxid` if the samplesheet gave one, else its project's (`--project_expected_taxids`). `NA` if none. |
+| `expected_taxa_names`    | Their names, in the same order: from the kraken2 report, else the sylph manifest. A taxid is given as it is if neither has it.                                                       |
 | `expected_taxids_source` | Where they came from: `sample`, `project` or `NA`.                                                                                                                                   |
 
 **Result**, from the tool that decides for the sample ([how it's chosen](usage.md#which-tool-decides))
@@ -318,28 +322,33 @@ aligned to the reference (usually a species representative, not the sample's own
 strain, so read these as indicators). riker's own files are in
 `by_sample/<id>/alignment/`.
 
-| Column                            | Meaning                                                                                 |
-| --------------------------------- | --------------------------------------------------------------------------------------- |
-| `alignment_mean_depth_x`          | Mean depth over the reference. This is the depth speccheck is given.                    |
-| `alignment_median_depth_x`        | Median depth over the reference.                                                        |
-| `alignment_ref_bases_at_1x_frac`  | Fraction of the reference's bases covered at least once.                                |
-| `alignment_ref_bases_at_10x_frac` | Fraction of the reference's bases covered at least 10 times.                            |
-| `alignment_fold_80_penalty`       | How much more sequencing 80% of the reference would need to reach the mean (1 is even). |
-| `alignment_reads_aligned_frac`    | Fraction of reads that aligned.                                                         |
-| `alignment_median_insert_size_bp` | Median insert size. Paired Illumina only.                                               |
+| Column                            | Meaning                                                                                                                                                   |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `alignment_reference`             | The reference: its NCBI assembly accession, or a local file's name without its extension.                                                                 |
+| `alignment_mean_depth_x`          | Mean depth over the reference. This is the depth speccheck is given.                                                                                      |
+| `alignment_median_depth_x`        | Median depth over the reference.                                                                                                                          |
+| `alignment_ref_bases_at_1x_frac`  | Fraction of the reference's bases covered at least once.                                                                                                  |
+| `alignment_ref_bases_at_10x_frac` | Fraction of the reference's bases covered at least 10 times.                                                                                              |
+| `alignment_ref_bases_at_30x_frac` | Fraction of the reference's bases covered at least 30 times.                                                                                              |
+| `alignment_ref_bases_at_50x_frac` | Fraction of the reference's bases covered at least 50 times.                                                                                              |
+| `alignment_fold_80_penalty`       | How uneven the coverage is: the mean depth divided by the depth that 80% of the reference reaches. 1 is even; 0 means that over 20% isn't covered at all. |
+| `alignment_reads_aligned_frac`    | Fraction of reads that aligned.                                                                                                                           |
+| `alignment_median_insert_size_bp` | Median insert size. Paired Illumina only.                                                                                                                 |
 
 ### `failed_tasks.tsv`
 
 `summary/failed_tasks.tsv`: tasks that failed and were skipped (see
 [failures](usage.md#failures-dont-stop-the-run)). Header only when nothing failed.
 
-| Column        | Meaning                                                            |
-| ------------- | ------------------------------------------------------------------ |
-| `process`     | The Nextflow process.                                              |
-| `tag`         | What the task was for, usually the sample id.                      |
-| `exit_status` | The task's exit code.                                              |
-| `attempts`    | How many times it ran.                                             |
-| `work_dir`    | The task's work directory, where its `.command.log` and files are. |
+| Column        | Meaning                                                                                                           |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `process`     | The Nextflow process.                                                                                             |
+| `tag`         | What the task was for, usually the sample id.                                                                     |
+| `exit_status` | The task's exit code.                                                                                             |
+| `attempts`    | How many times it ran.                                                                                            |
+| `work_dir`    | The task's work directory, where its `.command.log` and files are.                                                |
+| `message`     | The last three lines that it printed, separated by `\|`. `NA` if it printed nothing, as when it was killed.       |
+| `log_file`    | Its log in `summary/failed_task_logs/`: the last 100 kB that it printed. Kept when the work directory is deleted. |
 
 ### Files in another tool's format
 

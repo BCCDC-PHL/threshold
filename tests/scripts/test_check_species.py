@@ -28,9 +28,11 @@ KRAKEN2 = report(200, (0, 800, "R", 1, "root"), (1, 780, "F", 1762, "Mycobacteri
 BRACKEN = report(200, (0, 800, "R", 1, "root"), (1, 780, "F", 1762, "Mycobacteriaceae"), (2, 780, "S", 1764, "Mycobacterium avium"),
                  (1, 20, "S", 43675, "Rothia mucilaginosa"))
 
+RESULT = ("species_id_method", "species_verdict", "species_top_name", "species_top_pct")
+
 
 class TestSpeciesIdMethod(unittest.TestCase):
-    def check(self, method, sylph=SYLPH_HEADER, kraken2=KRAKEN2, bracken=None, expected="1762", groups=False):
+    def check(self, method, sylph=SYLPH_HEADER, kraken2=KRAKEN2, bracken=None, expected="1762", groups=False, columns=RESULT):
         with tempfile.TemporaryDirectory() as d:
             def write(name, text):
                 path = os.path.join(d, name)
@@ -51,7 +53,7 @@ class TestSpeciesIdMethod(unittest.TestCase):
                 command += ["--species-groups", os.path.join(REPO, "assets", "species_groups.csv")]
             out = subprocess.run(command + [write("profile.tsv", sylph)], capture_output=True, text=True, check=True).stdout
         row = next(csv.DictReader(io.StringIO(out), delimiter="\t"))
-        return tuple(row[c] for c in ("species_id_method", "species_verdict", "species_top_name", "species_top_pct"))
+        return tuple(row[c] for c in columns)
 
     def test_kraken2_decides_when_sylph_finds_nothing(self):
         self.assertEqual(self.check("kraken2"), ("kraken2", "match", "Mycobacterium avium", "50"))
@@ -73,6 +75,14 @@ class TestSpeciesIdMethod(unittest.TestCase):
     def test_nothing_classified(self):
         kraken2 = "100.00\t10\t10\tU\t0\tunclassified\n"
         self.assertEqual(self.check("kraken2", kraken2=kraken2), ("kraken2", "no_hit", "NA", "NA"))
+
+    def test_expected_taxa_names(self):
+        def names(**kwargs):
+            return self.check("kraken2", columns=("expected_taxa_names",), **kwargs)[0]
+        self.assertEqual(names(), "Mycobacteriaceae")
+        self.assertEqual(names(expected="1764", kraken2=None), "Mycobacterium avium")   # from the manifest
+        self.assertEqual(names(expected="9606"), "9606")                                # not in either
+        self.assertEqual(names(expected=None), "NA")
 
     def test_none_gives_no_verdict(self):
         self.assertEqual(self.check("none", sylph=SYLPH_AVIUM), ("none", "not_checked", "Mycobacterium avium", "88.5"))
