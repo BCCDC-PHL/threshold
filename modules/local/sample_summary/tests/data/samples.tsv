@@ -1,6 +1,7 @@
 sample	platform	sample_type	samplesheet_expected_taxid	project_id	tags
 both_match	illumina	isolate	562	p	t
 both_mismatch	illumina	isolate	562	p	t
+both_mixed	illumina	isolate	562	p	t
 split	illumina	isolate	562	p	t
 long_sylph	nanopore	isolate	562	p	t
 short_kraken2	illumina	isolate	562	p	t
