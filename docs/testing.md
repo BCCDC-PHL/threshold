@@ -151,13 +151,16 @@ mash/sourmash.
 `SPECIES_ID` (`subworkflows/local/species_id.nf`) runs `SYLPH_PROFILE` on
 every sample except `amplicon_16s` ones (a whole-genome database recovers
 almost nothing from ~1.5kb of one gene, so any hit would be noise), then
-`SPECIES_CHECK` (`bin/check_species.py`) compares the top hit with
+`SPECIES_CHECK` (`bin/check_species.py`) compares the hits with
 `expected_taxid`:
 
-- `match` - the top hit is the expected taxon (for `metagenomic` samples:
+- `match` - at least 70% (`--sylph_min_expected_pct`) of the reads that sylph
+  assigned to a genome are in the expected taxon (for `metagenomic` samples:
   the expected taxon is among any of the hits);
-- `mismatch` - the top hit is a different taxon - a likely sample swap,
-  contamination or mislabel;
+- `mixed` - fewer are, but the top hit is the expected taxon - likely
+  contamination;
+- `mismatch` - fewer are, and the top hit is a different taxon - a likely sample
+  swap or mislabel;
 - `unresolved` - the top hit's accession isn't in the manifest, so there's no
   taxid to compare (not counted as a mismatch: it says the manifest is
   incomplete, not that the sample is wrong);
@@ -494,17 +497,17 @@ checks and a generic fastp Q30 rule.
   whose assembly failed isn't checked, rather than getting a PASS from
   read-level checks alone.
 - **Species:** the NCBI species name from `SPECIES_CHECK` when its verdict is
-  `match` or `not_checked`; skipped with a warning for `mismatch` /
+  `match`, `mixed` or `not_checked`; skipped with a warning for `mismatch` /
   `unresolved` / `no_hit`. The name is passed as `--organism` *and* as a
-  `species` metadata column: speccheck's QualiBact compatibility check
-  (`--qualibact-compat`) reads the species from a column, and without one it
-  falls back to *E. coli* thresholds - first seen as an *E. coli* verdict for
-  a *K. pneumoniae* sample.
+  `species` metadata column, which its reports show. speccheck's separate
+  QualiBact comparison (`--qualibact-compat`) isn't used: its cutoffs are the
+  ones in the criteria file, except that it also applies the short-read N50 and
+  contig count limits to Nanopore assemblies, and ignores a project's overrides.
 - **Outputs:** per-sample CSVs in `${outdir}/by_sample/<sample>/speccheck/`, speccheck's
   `report.csv` / `report.full.csv` / `report.html` in `${outdir}/summary/speccheck/`
   (and the same over each group's samples in `${outdir}/by_<field>/<value>/speccheck/`,
   for the `--multiqc_group_by` groups; stub-tested in `tests/group_reports.nf.test`),
-  and `speccheck_overall_qc`, `speccheck_qualibact_qc`, `speccheck_reasons` in
+  and `speccheck_overall_qc`, `speccheck_reasons` in
   `sample_summary.csv`.
 - **Failures** retry, then are skipped for that sample (its speccheck columns
   are `NA`), like assembly.

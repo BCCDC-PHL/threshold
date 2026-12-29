@@ -167,16 +167,15 @@ one row per sample, key results of every stage. The columns of each stage are
 described in that stage's section below, under the same names; this table lists
 the ones that belong to the summary alone.
 
-| Column                       | Meaning                                                                                                                                                                                                                             |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sample`, `platform`         | From the samplesheet: the sample id, and `illumina` or `nanopore`.                                                                                                                                                                  |
-| `sample_type`                | From the samplesheet: `isolate`, `metagenomic`, `amplicon_16s`, `amplicon_tiling`, `amplicon_targeted` or `unknown`.                                                                                                                |
-| `samplesheet_expected_taxid` | The `expected_taxid` the samplesheet gave this sample, or `NA`. Only that: a sample expected to match its project's taxids has `NA` here, and the taxids actually used are in `expected_taxids`.                                    |
-| `project_id`, `tags`         | From the samplesheet, or `NA`. `tags` is colon-separated.                                                                                                                                                                           |
-| `species_check_concordance`  | How the sylph and kraken2 verdicts relate: `agree_match`, `agree_mismatch`, `disagree`, `sylph_only`, `kraken2_only`, `no_call`, or `NA` when one of the tools did not run. For finding samples where the two classifiers disagree. |
-| `speccheck_overall_qc`       | speccheck's overall result for the sample: `PASS`, `WARN` or `FAIL`.                                                                                                                                                                |
-| `speccheck_qualibact_qc`     | The same, for the QualiBact thresholds alone.                                                                                                                                                                                       |
-| `speccheck_reasons`          | Why a sample did not pass, in speccheck's words.                                                                                                                                                                                    |
+| Column                       | Meaning                                                                                                                                                                                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sample`, `platform`         | From the samplesheet: the sample id, and `illumina` or `nanopore`.                                                                                                                                                                                 |
+| `sample_type`                | From the samplesheet: `isolate`, `metagenomic`, `amplicon_16s`, `amplicon_tiling`, `amplicon_targeted` or `unknown`.                                                                                                                               |
+| `samplesheet_expected_taxid` | The `expected_taxid` the samplesheet gave this sample, or `NA`. Only that: a sample expected to match its project's taxids has `NA` here, and the taxids actually used are in `expected_taxids`.                                                   |
+| `project_id`, `tags`         | From the samplesheet, or `NA`. `tags` is colon-separated.                                                                                                                                                                                          |
+| `species_check_concordance`  | How the sylph and kraken2 verdicts relate: `agree_match`, `agree_mixed`, `agree_mismatch`, `disagree`, `sylph_only`, `kraken2_only`, `no_call`, or `NA` when one of the tools did not run. For finding samples where the two classifiers disagree. |
+| `speccheck_overall_qc`       | speccheck's overall result for the sample: `PASS`, `WARN` or `FAIL`.                                                                                                                                                                               |
+| `speccheck_reasons`          | Why a sample did not pass, in speccheck's words.                                                                                                                                                                                                   |
 
 Then, in this order: the key columns of [dehosting](#dehosting-dehost_summarytsv),
 [species check](#species-check-species_check_summarytsv),
@@ -228,32 +227,36 @@ kraken2, if run) found with the taxa the sample should be.
 
 **sylph**
 
-| Column                              | Meaning                                                                                                                                                                                                        |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sylph_verdict`                     | `match`, `mismatch`, `unresolved` (the top hit is not in the manifest, so no taxonomy to compare), `no_hit` (sylph reported nothing) or `not_checked` (no expected taxa).                                      |
-| `sylph_matched_taxid`               | The expected taxid the result matched, or `NA`.                                                                                                                                                                |
-| `sylph_top_species_name`            | Species of the top hit (the pool's best hit when in a species group). `NA` with no hit.                                                                                                                        |
-| `sylph_top_species_taxid`           | Its NCBI species taxid.                                                                                                                                                                                        |
-| `sylph_top_accession`               | Its genome's assembly accession (the database genome it matched).                                                                                                                                              |
-| `sylph_top_adjusted_ani_pct`        | sylph's adjusted ANI of the top hit, in percent.                                                                                                                                                               |
-| `sylph_top_taxonomic_abundance_pct` | sylph's taxonomic abundance of the top hit (share of organisms, normalised for genome size), percent. For a species group, the pool's sum.                                                                     |
-| `sylph_top_sequence_abundance_pct`  | sylph's sequence abundance of the top hit: its share of the reads (of all reads, as the pipeline runs sylph with `--estimate-unknown`), percent. Hits are ranked by this. For a species group, the pool's sum. |
-| `sylph_n_hits`                      | How many genomes sylph reported, before any pooling.                                                                                                                                                           |
-| `sylph_dbs`                         | The sylph databases searched (file names, `;`-separated).                                                                                                                                                      |
-| `sylph_classified_pct`              | Share of all reads sylph assigned to any genome: the sum of the hits' sequence abundance.                                                                                                                      |
+| Column                              | Meaning                                                                                                                                                                                                                                                                                                                      |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sylph_verdict`                     | `match`, `mixed` (the top hit is expected, but the expected taxa have too few of the reads), `mismatch`, `unresolved` (the top hit is not in the manifest, so no taxonomy to compare), `no_hit` (sylph reported nothing) or `not_checked` (no expected taxa). See [the species check](usage.md#comparing-sylph-and-kraken2). |
+| `sylph_matched_taxid`               | The expected taxid the result matched, or `NA`.                                                                                                                                                                                                                                                                              |
+| `sylph_top_species_name`            | Species of the top hit (the pool's best hit when in a species group). `NA` with no hit.                                                                                                                                                                                                                                      |
+| `sylph_top_species_taxid`           | Its NCBI species taxid.                                                                                                                                                                                                                                                                                                      |
+| `sylph_top_accession`               | Its genome's assembly accession (the database genome it matched).                                                                                                                                                                                                                                                            |
+| `sylph_top_adjusted_ani_pct`        | sylph's adjusted ANI of the top hit, in percent.                                                                                                                                                                                                                                                                             |
+| `sylph_top_taxonomic_abundance_pct` | sylph's taxonomic abundance of the top hit (share of organisms, normalised for genome size), percent. For a species group, the pool's sum.                                                                                                                                                                                   |
+| `sylph_top_sequence_abundance_pct`  | sylph's sequence abundance of the top hit: its share of the reads (of all reads, as the pipeline runs sylph with `--estimate-unknown`), percent. Hits are ranked by this. For a species group, the pool's sum.                                                                                                               |
+| `sylph_n_hits`                      | How many genomes sylph reported, before any pooling.                                                                                                                                                                                                                                                                         |
+| `sylph_dbs`                         | The sylph databases searched (file names, `;`-separated).                                                                                                                                                                                                                                                                    |
+| `sylph_classified_pct`              | Share of all reads sylph assigned to any genome: the sum of the hits' sequence abundance.                                                                                                                                                                                                                                    |
+| `sylph_expected_pct`                | Percentage of the reads that sylph assigned to any genome (not of all reads) that are in the expected taxa. The verdict goes by this.                                                                                                                                                                                        |
+| `sylph_min_expected_pct`            | The least that it could be for a match (`--sylph_min_expected_pct`). `NA` for a metagenomic sample, where any expected hit is a match.                                                                                                                                                                                       |
 
 **kraken2** (`NA` for samples with no kraken2 database)
 
-| Column                   | Meaning                                                                                                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `kraken2_verdict`        | `match`, `mismatch`, `low_classified`, `no_hit` or `not_checked`. With several databases, the best one wins. |
-| `kraken2_matched_taxid`  | The expected taxid (or member of its species group) the result matched.                                      |
-| `kraken2_expected_pct`   | Percentage of the _classified_ reads that fall in the expected taxa, as counted by kraken2 itself.           |
-| `kraken2_classified_pct` | Percentage of _all_ reads kraken2 classified.                                                                |
-| `kraken2_top_taxon`      | The most abundant taxon.                                                                                     |
-| `kraken2_top_pct`        | That taxon's percentage of the classified reads.                                                             |
-| `kraken2_dbs`            | The databases used (`;`-separated).                                                                          |
-| `kraken2_best_db`        | The database whose result decided the verdict.                                                               |
+| Column                       | Meaning                                                                                                                                                                             |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kraken2_verdict`            | `match`, `mixed`, `mismatch`, `low_classified`, `no_hit` or `not_checked`. With several databases, the best one wins.                                                               |
+| `kraken2_matched_taxid`      | The expected taxid (or member of its species group) the result matched.                                                                                                             |
+| `kraken2_expected_pct`       | Percentage of the _classified_ reads that fall in the expected taxa, as counted by kraken2 itself.                                                                                  |
+| `kraken2_classified_pct`     | Percentage of _all_ reads kraken2 classified.                                                                                                                                       |
+| `kraken2_top_taxon`          | The most abundant taxon.                                                                                                                                                            |
+| `kraken2_top_pct`            | That taxon's percentage of the classified reads.                                                                                                                                    |
+| `kraken2_dbs`                | The databases used (`;`-separated).                                                                                                                                                 |
+| `kraken2_best_db`            | The database whose result decided the verdict.                                                                                                                                      |
+| `kraken2_min_expected_pct`   | The least that `kraken2_expected_pct` (or `bracken_expected_pct`) could be for a match: `--kraken2_min_expected_pct`, or `--kraken2_min_metagenomic_pct` for a metagenomic sample.  |
+| `kraken2_min_classified_pct` | The least that `kraken2_classified_pct` could be for a match, mixed or mismatch to be called (`--kraken2_min_classified_pct`). `NA` for a metagenomic sample, which has no minimum. |
 
 **Bracken** (Illumina, for the `kraken2_best_db` database; `NA` if Bracken did not run on it or found too few reads)
 
@@ -359,16 +362,16 @@ strain, so read these as indicators). riker's own files are in
 made, including the ones that passed: one row per rule. The overall result
 (`speccheck_overall_qc`) is that of the worst one.
 
-| Column                       | Meaning                                                                                                                                                                                          |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sample`                     | The sample id.                                                                                                                                                                                   |
-| `tool`                       | The tool that made the measurement, as speccheck names it (CheckM2 is `Checkm`). `QualiBact` is speccheck's separate comparison with QualiBact's cutoffs, which mostly repeats the other checks. |
-| `metric`                     | What was measured, as speccheck names it.                                                                                                                                                        |
-| `value`                      | The value, or `NA` if the tool's output didn't have it.                                                                                                                                          |
-| `operator`                   | What the value must be, compared with the cutoffs: `>=`, `<=`, `=`, `>`, `<`, or `regex` for a pattern to match.                                                                                 |
-| `warn_cutoff`, `fail_cutoff` | The cutoffs for a warning and for a failure. `NA` if the rule has only the other one.                                                                                                            |
-| `source`                     | Where the rule is from, as in the [criteria file](usage.md#speccheck-criteria).                                                                                                                  |
-| `status`                     | `PASS`, `WARN`, `FAIL`, or `NOT_EVALUATED` if there's no value.                                                                                                                                  |
+| Column                       | Meaning                                                                                                          |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `sample`                     | The sample id.                                                                                                   |
+| `tool`                       | The tool that made the measurement, as speccheck names it (CheckM2 is `Checkm`).                                 |
+| `metric`                     | What was measured, as speccheck names it.                                                                        |
+| `value`                      | The value, or `NA` if the tool's output didn't have it.                                                          |
+| `operator`                   | What the value must be, compared with the cutoffs: `>=`, `<=`, `=`, `>`, `<`, or `regex` for a pattern to match. |
+| `warn_cutoff`, `fail_cutoff` | The cutoffs for a warning and for a failure. `NA` if the rule has only the other one.                            |
+| `source`                     | Where the rule is from, as in the [criteria file](usage.md#speccheck-criteria).                                  |
+| `status`                     | `PASS`, `WARN`, `FAIL`, or `NOT_EVALUATED` if there's no value.                                                  |
 
 ### Files in another tool's format
 

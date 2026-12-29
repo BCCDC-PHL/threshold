@@ -6,9 +6,9 @@ taxa, per platform - to see which tool to trust for which kind of data.
 Reads one or more sample_summary.csv files (e.g. from several runs) and counts,
 for every group (default: platform), the samples that have something to be
 checked against (an expected_taxid of their own or from their project) and, for
-each tool, how many came out as match, mismatch or no call. It also counts the
+each tool, how many came out as match, mixed, mismatch or no call. It also counts the
 sylph/kraken2 relationship (species_check_concordance: agree_match,
-agree_mismatch, disagree, sylph_only, kraken2_only, no_call).
+agree_mixed, agree_mismatch, disagree, sylph_only, kraken2_only, no_call).
 
 The expected taxa are the ground truth here, so the tallies are only as good as
 those labels - and a taxid above species rank (a genus, a family) makes `match`
@@ -31,7 +31,7 @@ TOOLS = {
     "sylph": ["sylph_verdict", "species_check"],
     "kraken2": ["kraken2_verdict", "species_check_kraken2_verdict"],
 }
-CONCORDANCE = ["agree_match", "agree_mismatch", "disagree", "sylph_only", "kraken2_only", "no_call"]
+CONCORDANCE = ["agree_match", "agree_mixed", "agree_mismatch", "disagree", "sylph_only", "kraken2_only", "no_call"]
 UNLABELLED = ("not_checked", "NA", "")
 
 
@@ -90,15 +90,15 @@ def main():
 
     # match_rate is over the samples the tool ran on; not_run (verdict NA)
     # means the tool did not run for the sample (e.g. no kraken2 database).
-    out.writerow([args.by, "tool", "n", "match", "mismatch", "no_call", "not_run", "match_rate"])
+    out.writerow([args.by, "tool", "n", "match", "mixed", "mismatch", "no_call", "not_run", "match_rate"])
     for group in sorted(n):
         for tool in TOOLS:
             c = per_tool[(group, tool)]
-            match, mismatch, not_run = c["match"], c["mismatch"], c["NA"]
-            no_call = n[group] - match - mismatch - not_run
+            match, mixed, mismatch, not_run = c["match"], c["mixed"], c["mismatch"], c["NA"]
+            no_call = n[group] - match - mixed - mismatch - not_run
             ran = n[group] - not_run
             rate = f"{match / ran:.3f}" if ran else "NA"
-            out.writerow([group, tool, n[group], match, mismatch, no_call, not_run, rate])
+            out.writerow([group, tool, n[group], match, mixed, mismatch, no_call, not_run, rate])
 
     out.writerow([])
     out.writerow([args.by, "n"] + CONCORDANCE + ["NA"])

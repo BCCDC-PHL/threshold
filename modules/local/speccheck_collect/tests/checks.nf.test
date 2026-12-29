@@ -36,8 +36,6 @@ nextflow_process {
             assert 'S1\tSylph\ttop_sequence_abundance_percent\t95.8\t>=\t85\t70\tthreshold\tPASS' in lines
             assert 'S1\tCheckm\tContamination\t9.7\t<=\t2\t16\tqualibact-v1.0\tWARN' in lines
             assert 'S1\tQuast\tN50\t18000\t>=\t23000\t20000\tqualibact-v1.0\tFAIL' in lines
-            // from the separate comparison with QualiBact
-            assert 'S1\tQualiBact\tN50\t18000\t>=\t23000\t20000\tqualibact\tFAIL' in lines
         }
     }
 }

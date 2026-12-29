@@ -66,7 +66,7 @@ process SPECCHECK_COLLECT {
         --organism '${species}' \\
         --assembly-type ${assembly_type} \\
         --criteria ${criteria} \\
-        ${prefix}.speccheck.csv detailed.${prefix}.speccheck.csv > checks.tsv \\
+        detailed.${prefix}.speccheck.csv > checks.tsv \\
         && mv checks.tsv ${prefix}.speccheck_checks.tsv \\
         || echo 'WARNING: could not list the checks' >&2
     """

@@ -301,13 +301,22 @@
                     "help_text": "kraken2 leaves reads that several species share at the genus or above; Bracken assigns them to species. It needs k-mer distribution files (database<read length>mers.kmer_distrib) in the kraken2 database directory; the one closest to each sample's mean read length is used. A database without them is reported at startup and gets no Bracken results.",
                     "fa_icon": "fas fa-forward"
                 },
+                "sylph_min_expected_pct": {
+                    "type": "number",
+                    "default": 70,
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "sylph species check: minimum % of the reads that sylph identified that must be in the expected taxa for a match.",
+                    "help_text": "Of the reads that sylph assigned to any genome, not of all reads. Below this the verdict is mixed if the most abundant species is an expected one, else mismatch. Not applied to metagenomic samples, where any expected hit is a match.",
+                    "fa_icon": "fas fa-percent"
+                },
                 "kraken2_min_expected_pct": {
                     "type": "number",
                     "default": 70,
                     "minimum": 0,
                     "maximum": 100,
                     "description": "kraken2 species check: minimum % of the classified reads that must be in the expected taxa for a match.",
-                    "help_text": "Uses Bracken's estimate where there is one, else kraken2's count. Applies to samples that aren't metagenomic. The expected taxa can be at any rank (e.g. a family); reads in nested expected taxa are counted once.",
+                    "help_text": "Below this the verdict is mixed if the most abundant species is an expected one, else mismatch. Uses Bracken's estimate where there is one, else kraken2's count. Applies to samples that aren't metagenomic. The expected taxa can be at any rank (e.g. a family); reads in nested expected taxa are counted once.",
                     "fa_icon": "fas fa-percent"
                 },
                 "kraken2_min_classified_pct": {
@@ -315,7 +324,7 @@
                     "default": 50,
                     "minimum": 0,
                     "maximum": 100,
-                    "description": "kraken2 species check: below this % of all reads classified, no match/mismatch call is made (verdict low_classified).",
+                    "description": "kraken2 species check: below this % of all reads classified, no match/mixed/mismatch call is made (verdict low_classified).",
                     "help_text": "If most reads are unclassified, the classified ones say little about the sample, so the check reports low_classified rather than a match or mismatch. Not applied to metagenomic samples, where much is expected to be unknown.",
                     "fa_icon": "fas fa-percent"
                 },

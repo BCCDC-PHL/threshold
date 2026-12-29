@@ -32,15 +32,15 @@ RESULT = ("species_id_method", "species_verdict", "species_top_name", "species_t
 
 
 class TestSpeciesIdMethod(unittest.TestCase):
-    def check(self, method, sylph=SYLPH_HEADER, kraken2=KRAKEN2, bracken=None, expected="1762", groups=False, columns=RESULT):
+    def check(self, method, sylph=SYLPH_HEADER, kraken2=KRAKEN2, bracken=None, expected="1762", groups=False, columns=RESULT, sample_type="amplicon_targeted", extra_manifest="", options=()):
         with tempfile.TemporaryDirectory() as d:
             def write(name, text):
                 path = os.path.join(d, name)
                 with open(path, "w") as f:
                     f.write(text)
                 return path
-            command = [sys.executable, SCRIPT, "--sample", "S1", "--platform", "illumina", "--sample-type", "amplicon_targeted",
-                       "--manifest", write("manifest.csv", MANIFEST)]
+            command = [sys.executable, SCRIPT, "--sample", "S1", "--platform", "illumina", "--sample-type", sample_type,
+                       "--manifest", write("manifest.csv", MANIFEST + extra_manifest), *options]
             if method:
                 command += ["--species-id-method", method]
             if expected:
@@ -83,6 +83,32 @@ class TestSpeciesIdMethod(unittest.TestCase):
         self.assertEqual(names(expected="1764", kraken2=None), "Mycobacterium avium")   # from the manifest
         self.assertEqual(names(expected="9606"), "9606")                                # not in either
         self.assertEqual(names(expected=None), "NA")
+
+    def test_minimums_that_applied_are_reported(self):
+        columns = ("kraken2_min_expected_pct", "kraken2_min_classified_pct")
+        self.assertEqual(self.check("sylph", columns=columns), ("70", "50"))
+        self.assertEqual(self.check("sylph", columns=columns, sample_type="metagenomic"), ("1", "NA"))
+        self.assertEqual(self.check("sylph", columns=columns, kraken2=None), ("NA", "NA"))
+
+    def test_mixed_is_the_expected_species_with_too_much_else(self):
+        manifest = "GCF_000000002.1,43675,43675,Rothia mucilaginosa,2\n"
+        def sylph(avium, rothia, **kwargs):
+            profile = SYLPH_HEADER + f"s\tGCF_000000001.1.fasta\t50\t{avium}\t99.1\tNC_1\ns\tGCF_000000002.1.fasta\t50\t{rothia}\t99.1\tNC_2\n"
+            return self.check("sylph", sylph=profile, extra_manifest=manifest, columns=("species_verdict", "sylph_expected_pct"), **kwargs)
+        self.assertEqual(sylph(35, 15), ("match", "70"))        # of the identified reads, not of all of them
+        self.assertEqual(sylph(60, 40), ("mixed", "60"))
+        self.assertEqual(sylph(40, 60), ("mismatch", "40"))
+        self.assertEqual(sylph(40, 60, sample_type="metagenomic"), ("match", "40"))
+        self.assertEqual(sylph(60, 40, options=["--sylph-min-expected-pct", "50"]), ("match", "60"))
+
+        def kraken2(avium, rothia, expected="1762"):
+            text = report(0, (0, avium + rothia, "R", 1, "root"), (1, avium, "F", 1762, "Mycobacteriaceae"), (2, avium, "S", 1764, "Mycobacterium avium"),
+                          (3, avium // 2, "S1", 1770, "Mycobacterium avium subsp. paratuberculosis"), (1, rothia, "S", 43675, "Rothia mucilaginosa"))
+            return self.check("kraken2", kraken2=text, expected=expected, columns=("species_verdict", "kraken2_expected_pct"))
+        self.assertEqual(kraken2(70, 30), ("match", "70"))
+        self.assertEqual(kraken2(60, 40), ("mixed", "60"))
+        self.assertEqual(kraken2(40, 60), ("mismatch", "40"))
+        self.assertEqual(kraken2(60, 40, expected="1770"), ("mixed", "30"))   # the species of an expected strain
 
     def test_none_gives_no_verdict(self):
         self.assertEqual(self.check("none", sylph=SYLPH_AVIUM), ("none", "not_checked", "Mycobacterium avium", "88.5"))

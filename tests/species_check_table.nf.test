@@ -106,7 +106,7 @@ nextflow_function {
         when {
             function {
                 """
-                input[0] = [sylph_verdict: 'no_hit', species_verdict: 'match']
+                input[0] = [sylph_verdict: 'no_hit', species_verdict: 'mixed']
                 """
             }
         }
