@@ -1,6 +1,7 @@
 sample	sylph_verdict	kraken2_verdict
 both_match	match	match
 both_mismatch	mismatch	mismatch
+both_mixed	mixed	mixed
 split	match	mismatch
 long_sylph	match	low_classified
 short_kraken2	no_hit	match

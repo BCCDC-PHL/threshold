@@ -15,7 +15,6 @@ import sys
 
 from speccheck.collect import check_criteria, criteria_applies_to_software
 from speccheck.criteria import get_criteria_layers
-from speccheck.qualibact import METRIC_COLUMNS, evaluate_qualibact_row, load_thresholds
 
 NA = "NA"
 COLUMNS = ["sample", "tool", "metric", "value", "operator", "warn_cutoff", "fail_cutoff", "source", "status"]
@@ -76,41 +75,17 @@ def criteria_checks(detailed, criteria_file, organism, assembly_type):
     return checks
 
 
-def qualibact_checks(concise, organism):
-    """The checks of `speccheck summary --qualibact-compat`, which compares the sample with
-    QualiBact's cutoffs for its species separately. The overall result is the worse of the two."""
-    result = evaluate_qualibact_row(concise, species=organism)
-    # speccheck uses those of E. coli for Shigella
-    species = "Escherichia coli" if organism.split(" ")[0] == "Shigella" else organism
-    checks = []
-    for threshold in load_thresholds().get(species, ()):
-        value = next((concise[column] for column in METRIC_COLUMNS[threshold.metric] if concise.get(column)), None)
-        if value is None:
-            continue
-        for operator, limits in [(">=", [("warn", threshold.warn_lower), ("fail", threshold.fail_lower)]), ("<=", [("warn", threshold.warn_upper), ("fail", threshold.fail_upper)])]:
-            for severity, cutoff in limits:
-                if cutoff is not None:
-                    met = float(value) >= cutoff if operator == ">=" else float(value) <= cutoff
-                    add_check(checks, "QualiBact", threshold.metric, value, operator, "qualibact", severity, f"{cutoff:.12g}", "PASS" if met else severity.upper())
-
-    tier = result["qualibact_compat_tier"]
-    if checks and tier != worst(check["status"] for check in checks):
-        sys.exit(f"The result of the comparison with QualiBact differs from speccheck's: {tier}")
-    return checks
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--sample", required=True)
     parser.add_argument("--organism", required=True, help="as given to `speccheck collect`")
     parser.add_argument("--assembly-type", required=True, choices=["short", "long"])
     parser.add_argument("--criteria", required=True, help="the criteria file given to `speccheck collect`")
-    parser.add_argument("concise", help="<sample>.speccheck.csv, which the summary goes by")
     parser.add_argument("detailed", help="detailed.<sample>.speccheck.csv")
     args = parser.parse_args()
     logging.disable(logging.WARNING)  # speccheck warns of every check that isn't met
 
-    checks = criteria_checks(read_row(args.detailed), args.criteria, args.organism, args.assembly_type) + qualibact_checks(read_row(args.concise), args.organism)
+    checks = criteria_checks(read_row(args.detailed), args.criteria, args.organism, args.assembly_type)
     writer = csv.DictWriter(sys.stdout, fieldnames=COLUMNS, delimiter="\t", lineterminator="\n")
     writer.writeheader()
     writer.writerows(check | {"sample": args.sample} for check in checks)

@@ -42,6 +42,7 @@ nextflow_process {
             assert by_sample == [
                 both_match:       'agree_match',
                 both_mismatch:    'agree_mismatch',
+                both_mixed:       'agree_mixed',
                 split:            'disagree',
                 long_sylph:       'sylph_only',
                 short_kraken2:    'kraken2_only',
@@ -59,11 +60,11 @@ nextflow_process {
             tally.waitForProcessOutput(tally_out, tally_err)
             assert tally.exitValue() == 0 : tally_err.toString()
             def tally_lines = tally_out.toString().readLines()
-            // platform, tool, n, match, mismatch, no_call, not_run, match_rate
-            assert tally_lines.contains('illumina\tsylph\t4\t2\t1\t1\t0\t0.500')
-            assert tally_lines.contains('illumina\tkraken2\t4\t2\t2\t0\t0\t0.500')
-            assert tally_lines.contains('nanopore\tsylph\t2\t2\t0\t0\t0\t1.000')
-            assert tally_lines.contains('nanopore\tkraken2\t2\t0\t0\t1\t1\t0.000')
+            // platform, tool, n, match, mixed, mismatch, no_call, not_run, match_rate
+            assert tally_lines.contains('illumina\tsylph\t5\t2\t1\t1\t1\t0\t0.400')
+            assert tally_lines.contains('illumina\tkraken2\t5\t2\t1\t2\t0\t0\t0.400')
+            assert tally_lines.contains('nanopore\tsylph\t2\t2\t0\t0\t0\t0\t1.000')
+            assert tally_lines.contains('nanopore\tkraken2\t2\t0\t0\t0\t1\t1\t0.000')
         }
     }
 }

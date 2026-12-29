@@ -44,6 +44,8 @@ STAGE_COLUMNS = {
         "sylph_n_hits",
         "sylph_dbs",
         "sylph_classified_pct",
+        "sylph_expected_pct",
+        "sylph_min_expected_pct",
         "kraken2_verdict",
         "kraken2_expected_pct",
         "kraken2_classified_pct",
@@ -52,6 +54,8 @@ STAGE_COLUMNS = {
         "bracken_expected_pct",
         "bracken_top_species",
         "bracken_top_pct",
+        "kraken2_min_expected_pct",
+        "kraken2_min_classified_pct",
     ],
     "assembly": [
         "assembler",
@@ -99,13 +103,13 @@ HEADER = (
     + STAGE_COLUMNS["assembly"]
     + STAGE_COLUMNS["depth"]
     + STAGE_COLUMNS["alignment"]
-    + ["speccheck_overall_qc", "speccheck_qualibact_qc", "speccheck_reasons"]
+    + ["speccheck_overall_qc", "speccheck_reasons"]
 )
 
 
 # Verdicts that are a real call about the expected taxa; anything else
 # (no_hit, unresolved, low_classified, not_checked) means the tool made none.
-CALLS = ("match", "mismatch")
+CALLS = ("match", "mixed", "mismatch")
 
 
 def concordance(sylph_verdict, kraken2_verdict):
@@ -113,8 +117,9 @@ def concordance(sylph_verdict, kraken2_verdict):
     the two classifiers disagree (and so which one to trust for which data).
 
       agree_match     both say the sample is within the expected taxa
+      agree_mixed     both say it is mostly, but with too much else
       agree_mismatch  both say it is not
-      disagree        one says match, the other mismatch
+      disagree        their verdicts differ
       sylph_only      only sylph made a call (kraken2: no_hit / low_classified / ...)
       kraken2_only    only kraken2 made a call
       no_call         neither did (including: no expected taxa to check against)
@@ -194,7 +199,6 @@ def main():
             "tags": row.get("tags", NA),
             "species_check_concordance": concordance(sc.get("sylph_verdict", NA), sc.get("kraken2_verdict", NA)),
             "speccheck_overall_qc": sc_qc.get("overall_qc") or NA,
-            "speccheck_qualibact_qc": sc_qc.get("qualibact_qc") or NA,
             "speccheck_reasons": sc_qc.get("reason_summary") or NA,
         }
         for stage_rows, columns in (

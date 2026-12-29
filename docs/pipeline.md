@@ -21,7 +21,7 @@ caveats.
    (`--project_sylph_dbs`, `--project_kraken2_dbs`). The results are compared with the samplesheet's
    `expected_taxid`, or the sample's project taxids from
    `--project_expected_taxids` (NCBI taxids, matched at any rank - e.g. a
-   family) and reported as `match` / `mismatch` / `no_hit` / `not_checked`
+   family) and reported as `match` / `mixed` / `mismatch` / `no_hit` / `not_checked`
    (kraken2 also `low_classified`), along with the fraction of reads each
    classified, to catch sample swaps, contamination and mislabelling. One of
    the two decides each sample's verdict: sylph, or kraken2 for targeted

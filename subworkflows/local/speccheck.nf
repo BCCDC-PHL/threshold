@@ -23,8 +23,8 @@
 //
 // Species: the NCBI species name from SPECIES_CHECK (by the tool that decides
 // for the sample, see species_id_method.nf), only when it agrees with
-// the samplesheet (`match`) or there was nothing to check against
-// (`not_checked`). For `mismatch` / `unresolved` / `no_hit` the species is in
+// the samplesheet (`match`, or `mixed`: the right species, but with others) or
+// there was nothing to check against (`not_checked`). For `mismatch` / `unresolved` / `no_hit` the species is in
 // doubt, so the sample is skipped with a warning rather than checked against
 // possibly the wrong species' thresholds.
 //
@@ -34,8 +34,7 @@
 // merged criteria are published to by_project/<project>/speccheck/.
 //
 // SPECCHECK_COLLECT runs per sample; SPECCHECK_SUMMARY merges them into
-// speccheck's report (report.csv / report.full.csv / report.html), adding a
-// QualiBact-compatibility verdict (qualibact_qc).
+// speccheck's report (report.csv / report.full.csv / report.html).
 //
 
 include { SPECCHECK_CRITERIA } from '../../modules/local/speccheck_criteria/main'

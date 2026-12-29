@@ -1,5 +1,5 @@
 name: "speccheck_summary"
-description: Merge per-sample speccheck results into speccheck's report, adding a QualiBact-compatibility verdict
+description: Merge per-sample speccheck results into speccheck's report
 keywords:
   - qc
   - thresholds
@@ -28,7 +28,7 @@ output:
           description: Groovy Map as in the input
       - "speccheck_report/report.csv":
           type: file
-          description: Compact merged result - sample_id, overall_qc, speccheck_qc, qualibact_qc, reason_summary, key metrics
+          description: Compact merged result - sample_id, overall_qc, speccheck_qc, reason_summary, key metrics
   - report_full:
       - meta:
           type: map

@@ -166,7 +166,7 @@ nextflow_process {
             assert process.success
             def lines = file(process.out.result.get(0).get(1).toString()).readLines()
             def cols = [lines[0].split('\t'), lines[1].split('\t')].transpose().collectEntries { pair -> [(pair[0]): pair[1]] }
-            assert cols.kraken2_verdict == 'mismatch'
+            assert cols.kraken2_verdict == 'mixed'
             assert cols.kraken2_expected_pct == '37.85'
             assert cols.bracken_expected_pct == 'NA'
         }
@@ -195,7 +195,7 @@ nextflow_process {
             assert process.success
             def lines = file(process.out.result.get(0).get(1).toString()).readLines()
             def cols = [lines[0].split('\t'), lines[1].split('\t')].transpose().collectEntries { pair -> [(pair[0]): pair[1]] }
-            assert cols.kraken2_verdict == 'mismatch'
+            assert cols.kraken2_verdict == 'mixed'
             assert cols.kraken2_matched_taxid == '111'
             assert cols.kraken2_expected_pct == '35'
             assert cols.bracken_expected_pct == 'NA'

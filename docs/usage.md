@@ -169,7 +169,7 @@ mixed,/dbs/refseq_viral.syldb
 
 - A project that is listed is screened **only** against the databases listed for it; every other sample uses the default (`--sylph_db` / `--kraken2_db`). The reserved value `default` stands for the default database, so a project can add to it instead of replacing it (`mixed` above). There's no per-sample database option.
 - **sylph:** all of a sample's databases go to **one** `sylph profile` call, which resolves them jointly: one profile whose abundances sum to 100% across databases. Separate runs per database would each call their own top hit 100% and couldn't be combined. Hits are ranked by `Sequence_abundance` (share of reads), not taxonomic abundance, which counts genome copies and so favours tiny genomes (a few viral reads can out-rank a bacterium holding most of the reads).
-- **kraken2:** one run per database (kraken2 takes one), with the database name in the output file name (`<sample>.<database>.kraken2.report.txt`). The species check evaluates each report and keeps the best verdict (`match` > `mismatch` > `low_classified` > `no_hit` > `not_checked`), since a viral sample is expected to be unclassified in a bacterial database. The kraken2 values reported come from the database that decided it.
+- **kraken2:** one run per database (kraken2 takes one), with the database name in the output file name (`<sample>.<database>.kraken2.report.txt`). The species check evaluates each report and keeps the best verdict (`match` > `mixed` > `mismatch` > `low_classified` > `no_hit` > `not_checked`), since a viral sample is expected to be unclassified in a bacterial database. The kraken2 values reported come from the database that decided it.
 - Checked at startup: every listed database exists (a kraken2 database must contain `hash.k2d`), `default` needs `--sylph_db` / `--kraken2_db`, every sample that gets screened has a sylph database, and one sample's databases don't share a file name. sylph needs a database for every such sample; kraken2 doesn't.
 - Relative paths in these CSVs are resolved from the directory you launch the pipeline in.
 
@@ -179,13 +179,14 @@ Per report, with the expected taxa from the sample's `expected_taxid` or its pro
 
 E comes from [Bracken](#bracken)'s estimates where it ran on that report, because kraken2's own count for a species leaves out the reads it could only place at the genus or above. kraken2's count is used when there is no Bracken result, or when an expected taxid is below species, where Bracken stops. `bracken_expected_pct` is `NA` in those cases. The share of reads that were classified is always kraken2's.
 
-| verdict          | when                                                                                                                                                       |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `not_checked`    | no expected taxa (the top taxon is still reported)                                                                                                         |
-| `no_hit`         | no reads were classified                                                                                                                                   |
-| `low_classified` | fewer than `--kraken2_min_classified_pct` (default 50) of **all** reads were classified, so the classified ones say too little to call a match or mismatch |
-| `match`          | E is at least `--kraken2_min_expected_pct` (default 70) of the **classified** reads                                                                        |
-| `mismatch`       | otherwise                                                                                                                                                  |
+| verdict          | when                                                                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not_checked`    | no expected taxa (the top taxon is still reported)                                                                                                      |
+| `no_hit`         | no reads were classified                                                                                                                                |
+| `low_classified` | fewer than `--kraken2_min_classified_pct` (default 50) of **all** reads were classified, so the classified ones say too little to call any of the below |
+| `match`          | E is at least `--kraken2_min_expected_pct` (default 70) of the **classified** reads                                                                     |
+| `mixed`          | E is less than that, but the most abundant species is an expected one: usually contamination with something else                                        |
+| `mismatch`       | E is less than that, and the most abundant species isn't an expected one                                                                                |
 
 For `metagenomic` samples a taxon only needs to be present: `match` if E is at least `--kraken2_min_metagenomic_pct` (default 1) of the classified reads, and `low_classified` isn't applied. The columns are in `species_check_summary.tsv` and, abbreviated, in `sample_summary.csv` (`kraken2_*`, `sylph_classified_pct`). The kraken2 reports are published to `kraken2/` and included in the MultiQC reports, including the per-project ones.
 
@@ -204,19 +205,24 @@ The results are in `by_sample/<id>/species_id/bracken/`, in a section of their o
 
 ### Comparing sylph and kraken2
 
+sylph's verdict follows the same rule as kraken2's: `match` if at least `--sylph_min_expected_pct` (default 70) of the reads that it assigned to any genome are in the expected taxa, else `mixed` if the most abundant species is an expected one, else `mismatch`. It also has `unresolved`, when the top hit isn't in `--species_id_manifest`, and has no equivalent of `low_classified`. For `metagenomic` samples any expected hit is a `match`.
+
+A `mixed` sample is treated like a `match` from there on: its assembly is still checked against the thresholds for its species. Without Bracken (always so for Nanopore), kraken2 can also call a pure sample `mixed`, if many of its reads could only be placed at the genus or above.
+
 Both tools run on both read types, whichever one decides. To collect evidence on which to trust for which data, `sample_summary.csv` has a `species_check_concordance` column relating the two verdicts:
 
 | value            | meaning                                                               |
 | ---------------- | --------------------------------------------------------------------- |
 | `agree_match`    | both say the sample is within the expected taxa                       |
 | `agree_mismatch` | both say it is not                                                    |
-| `disagree`       | one says `match`, the other `mismatch`: the cases worth a look        |
+| `agree_mixed`    | both say it is, but with too much of something else                   |
+| `disagree`       | their verdicts differ: the cases worth a look                         |
 | `sylph_only`     | only sylph made a call (kraken2: `no_hit`, `low_classified`, ...)     |
 | `kraken2_only`   | only kraken2 made a call                                              |
 | `no_call`        | neither did, including samples with no expected taxa                  |
 | `NA`             | one of the tools didn't run for the sample (e.g. no kraken2 database) |
 
-`bin/tally_species_calls.py` turns one or more `sample_summary.csv` files into per-platform tallies (match, mismatch, no call and not run for each tool, plus the concordance counts); `--by project_id` groups by project instead and `--sample-type isolate` filters:
+`bin/tally_species_calls.py` turns one or more `sample_summary.csv` files into per-platform tallies (match, mixed, mismatch, no call and not run for each tool, plus the concordance counts); `--by project_id` groups by project instead and `--sample-type isolate` filters:
 
 ```bash
 tally_species_calls.py run1/summary/sample_summary.csv run2/summary/sample_summary.csv

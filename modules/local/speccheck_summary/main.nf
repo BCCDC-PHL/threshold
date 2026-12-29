@@ -21,20 +21,21 @@ process SPECCHECK_SUMMARY {
 
     script:
     def args = task.ext.args ?: ''
-    // --qualibact-compat adds a qualibact_qc column: the sample's metrics
-    // against its species' pinned QualiBact scheme (PASS/WARN/FAIL).
+    // Without --qualibact-compat, which compares every sample with QualiBact's
+    // cutoffs as well: the criteria file already has them, and this would fail
+    // samples whose criteria are different on purpose (Nanopore assemblies, and
+    // projects with overrides).
     """
     speccheck summary collected \\
         --output speccheck_report \\
         --plot \\
-        --qualibact-compat \\
         ${args}
     """
 
     stub:
     """
     mkdir -p speccheck_report
-    printf 'sample_id,overall_qc,speccheck_qc,qualibact_qc,reason_summary\\n' > speccheck_report/report.csv
+    printf 'sample_id,overall_qc,speccheck_qc,reason_summary\\n' > speccheck_report/report.csv
     touch speccheck_report/report.full.csv speccheck_report/report.html
     """
 }
