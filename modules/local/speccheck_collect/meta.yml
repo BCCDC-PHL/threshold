@@ -45,6 +45,14 @@ output:
           type: file
           description: Optional. The detailed CSV speccheck writes beside it (every field, with provenance); not merged by the summaries
           pattern: "detailed.*.speccheck.csv"
+  - checks:
+      - meta:
+          type: map
+          description: Groovy Map containing sample information
+      - "*.speccheck_checks.tsv":
+          type: file
+          description: Optional. Every check that speccheck made, with the value, the cutoffs and the result, one per row
+          pattern: "*.speccheck_checks.tsv"
 
 authors:
   - "@dfornika"

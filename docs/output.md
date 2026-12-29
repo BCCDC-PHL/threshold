@@ -37,7 +37,9 @@ stay identifiable if you move them.
 - `stage_tables/` - the per-stage tables behind `sample_summary.csv`, one row
   per sample: `dehost_summary.tsv`, `depth_summary.tsv`, `species_check_summary.tsv`,
   `assembly_summary.tsv` (isolates) and `alignment_summary.tsv` (isolates with
-  a reference). A table only exists if its stage produced rows.
+  a reference). A table only exists if its stage produced rows. There's also
+  `speccheck_checks.tsv`, with a row for each check that
+  [speccheck made](#speccheck-speccheck_checkstsv).
 
 ## `by_sample/<id>/`
 
@@ -349,6 +351,24 @@ strain, so read these as indicators). riker's own files are in
 | `work_dir`    | The task's work directory, where its `.command.log` and files are.                                                |
 | `message`     | The last three lines that it printed, separated by `\|`. `NA` if it printed nothing, as when it was killed.       |
 | `log_file`    | Its log in `summary/failed_task_logs/`: the last 100 kB that it printed. Kept when the work directory is deleted. |
+
+### speccheck: `speccheck_checks.tsv`
+
+`summary/stage_tables/speccheck_checks.tsv`; per sample
+`by_sample/<id>/speccheck/<id>.speccheck_checks.tsv`. Every check that speccheck
+made, including the ones that passed: one row per rule. The overall result
+(`speccheck_overall_qc`) is that of the worst one.
+
+| Column                       | Meaning                                                                                                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sample`                     | The sample id.                                                                                                                                                                                   |
+| `tool`                       | The tool that made the measurement, as speccheck names it (CheckM2 is `Checkm`). `QualiBact` is speccheck's separate comparison with QualiBact's cutoffs, which mostly repeats the other checks. |
+| `metric`                     | What was measured, as speccheck names it.                                                                                                                                                        |
+| `value`                      | The value, or `NA` if the tool's output didn't have it.                                                                                                                                          |
+| `operator`                   | What the value must be, compared with the cutoffs: `>=`, `<=`, `=`, `>`, `<`, or `regex` for a pattern to match.                                                                                 |
+| `warn_cutoff`, `fail_cutoff` | The cutoffs for a warning and for a failure. `NA` if the rule has only the other one.                                                                                                            |
+| `source`                     | Where the rule is from, as in the [criteria file](usage.md#speccheck-criteria).                                                                                                                  |
+| `status`                     | `PASS`, `WARN`, `FAIL`, or `NOT_EVALUATED` if there's no value.                                                                                                                                  |
 
 ### Files in another tool's format
 

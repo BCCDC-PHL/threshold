@@ -39,6 +39,7 @@ nextflow_workflow {
                 input[4] = channel.empty()
                 input[5] = channel.empty()
                 input[6] = channel.empty()
+                input[7] = "${outputDir}"
                 """
             }
         }
@@ -52,6 +53,9 @@ nextflow_workflow {
                 B1: 'speccheck_criteria.csv',
                 N1: 'speccheck_criteria.csv',
             ]
+            // The checks of all samples, in one table with one header
+            def checks = path("${outputDir}/summary/stage_tables/speccheck_checks.tsv").readLines().collect { line -> line.split('\t')[0] }
+            assert checks == ['sample', 'A1', 'A2', 'B1', 'N1']
         }
     }
 }
