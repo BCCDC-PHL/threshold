@@ -14,6 +14,7 @@ include { samplesheetToList         } from 'plugin/nf-schema'
 include { parseProjectDbs           } from '../project_dbs'
 include { projectDbProblems         } from '../project_dbs'
 include { dbsWithoutBracken         } from '../project_dbs'
+include { speciesIdMethodProblems   } from '../species_id_method'
 include { projectRefProblems        } from '../project_refs'
 include { projectCriteriaProblems   } from '../project_criteria'
 include { failedTasks               } from '../failed_tasks'
@@ -185,8 +186,14 @@ workflow PIPELINE_INITIALISATION {
                 }
             }
         }
+        // Which tool decides each sample's species: kraken2 needs a database.
+        def method_rows = params.project_species_id_methods ? samplesheetToList(params.project_species_id_methods, "${projectDir}/assets/schema_project_species_id_methods.json") : []
+        def kraken2_rows = params.project_kraken2_dbs ? samplesheetToList(params.project_kraken2_dbs, "${projectDir}/assets/schema_project_kraken2_dbs.json") : []
+        def method_checks = speciesIdMethodProblems(sample_metas, method_rows, parseProjectDbs(kraken2_rows), params.kraken2_db)
+        method_checks.warnings.each { warning -> log.warn(warning) }
+        db_errors.addAll(method_checks.errors)
         if (db_errors) {
-            error("Problem with the species-ID databases:\n  - " + db_errors.join("\n  - "))
+            error("Problem with the species-ID settings:\n  - " + db_errors.join("\n  - "))
         }
     }
 

@@ -11,7 +11,7 @@ nextflow_function {
         when {
             function {
                 """
-                input[0] = [sylph_verdict: 'match', sylph_top_species_name: 'Shigella flexneri', species_group: 'escherichia_shigella', species_group_canonical_name: 'Escherichia coli', species_group_n_hits: '2']
+                input[0] = [species_verdict: 'match', species_top_name: 'Shigella flexneri', species_top_canonical_name: 'Escherichia coli']
                 """
             }
         }
@@ -22,14 +22,14 @@ nextflow_function {
         }
     }
 
-    test("checkedOrganism: the hit's own species outside a group, or with an older table") {
+    test("checkedOrganism: the hit's own species outside a group") {
 
         function "checkedOrganism"
 
         when {
             function {
                 """
-                input[0] = [sylph_verdict: 'match', sylph_top_species_name: 'Escherichia coli']
+                input[0] = [species_verdict: 'match', species_top_name: 'Escherichia coli', species_top_canonical_name: 'NA']
                 """
             }
         }
@@ -47,7 +47,7 @@ nextflow_function {
         when {
             function {
                 """
-                input[0] = [sylph_verdict: 'no_hit', sylph_top_species_name: 'NA', species_group_canonical_name: 'NA']
+                input[0] = [species_verdict: 'no_hit', species_top_name: 'NA', species_top_canonical_name: 'NA']
                 """
             }
         }
@@ -96,6 +96,42 @@ nextflow_function {
             assert function.result.sylph_verdict == 'match'
             assert !function.result.containsKey('sylph_top_accession')
             assert function.result.species_group_canonical_name == null
+        }
+    }
+
+    test("speciesCheckConsistent goes by the overall verdict, not sylph's") {
+
+        function "speciesCheckConsistent"
+
+        when {
+            function {
+                """
+                input[0] = [sylph_verdict: 'no_hit', species_verdict: 'match']
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == true
+        }
+    }
+
+    test("sylphConsistent goes by sylph's verdict") {
+
+        function "sylphConsistent"
+
+        when {
+            function {
+                """
+                input[0] = [sylph_verdict: 'mismatch', species_verdict: 'match']
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == false
         }
     }
 }

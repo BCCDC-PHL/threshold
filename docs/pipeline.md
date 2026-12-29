@@ -23,7 +23,11 @@ caveats.
    `--project_expected_taxids` (NCBI taxids, matched at any rank - e.g. a
    family) and reported as `match` / `mismatch` / `no_hit` / `not_checked`
    (kraken2 also `low_classified`), along with the fraction of reads each
-   classified, to catch sample swaps, contamination and mislabelling. Taxa
+   classified, to catch sample swaps, contamination and mislabelling. One of
+   the two decides each sample's verdict: sylph, or kraken2 for targeted
+   amplicons, unless its project says otherwise
+   (`--project_species_id_methods`, see
+   [which tool decides](usage.md#which-tool-decides)). Taxa
    that classifiers can't tell apart (E. coli and Shigella) are pooled as one
    species, see [species groups](usage.md#species-groups). Skipped
    for `amplicon_16s` samples; toggle with `--skip_species_id`.

@@ -2,6 +2,7 @@ name: Test scripts
 on:
   pull_request:
     paths:
+      - "bin/**"
       - "scripts/**"
       - "tests/scripts/**"
       - ".github/workflows/scripts.yml"

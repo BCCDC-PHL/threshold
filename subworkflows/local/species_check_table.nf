@@ -31,15 +31,22 @@ def speciesCheckValue(Map row, String column) {
 }
 
 // Is the sample consistent with what it should be (a match, or nothing to check
-// it against)? Consumers only carry on with such samples.
+// it against), by the method that decides for it? Consumers that go by the
+// sample's species only carry on with such samples.
 def speciesCheckConsistent(Map row) {
+    return row.species_verdict in ['match', 'not_checked']
+}
+
+// The same by sylph alone, for using the genome it found: kraken2 names a
+// species but not a genome, so that always comes from sylph.
+def sylphConsistent(Map row) {
     return row.sylph_verdict in ['match', 'not_checked']
 }
 
 // The species name to pick thresholds and BUSCO lineages by: the group's
 // canonical species when the top result is in a species group (a Shigella
-// flexneri / E. coli pool is judged as E. coli), else the top hit's own species
-// name. null when there isn't one.
+// flexneri / E. coli pool is judged as E. coli), else the top
+// species' own name. null when there isn't one.
 def checkedOrganism(Map row) {
-    return speciesCheckValue(row, 'species_group_canonical_name') ?: speciesCheckValue(row, 'sylph_top_species_name')
+    return speciesCheckValue(row, 'species_top_canonical_name') ?: speciesCheckValue(row, 'species_top_name')
 }

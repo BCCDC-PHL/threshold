@@ -1,0 +1,77 @@
+nextflow_function {
+
+    name "Species-ID method per sample"
+    script "../subworkflows/local/species_id_method.nf"
+    tag "functions"
+
+    test("defaults by sample type") {
+        function "defaultSpeciesIdMethod"
+        when { function { """
+            input[0] = 'amplicon_targeted'
+        """ } }
+        then { assert function.success; assert function.result == 'kraken2' }
+    }
+
+    test("whole-genome sample types default to sylph") {
+        function "defaultSpeciesIdMethod"
+        when { function { """
+            input[0] = 'isolate'
+        """ } }
+        then { assert function.success; assert function.result == 'sylph' }
+    }
+
+    test("a project's method replaces the default") {
+        function "resolveSpeciesIdMethod"
+        when { function { """
+            input[0] = [id: 'S1', project_id: 'p', sample_type: 'isolate']
+            input[1] = [p: 'kraken2']
+        """ } }
+        then { assert function.success; assert function.result == 'kraken2' }
+    }
+
+    test("a project that isn't listed keeps the default") {
+        function "resolveSpeciesIdMethod"
+        when { function { """
+            input[0] = [id: 'S1', project_id: 'q', sample_type: 'amplicon_targeted']
+            input[1] = [p: 'sylph']
+        """ } }
+        then { assert function.success; assert function.result == 'kraken2' }
+    }
+
+    test("16S samples have no method, whatever their project's is") {
+        function "resolveSpeciesIdMethod"
+        when { function { """
+            input[0] = [id: 'S1', project_id: 'p', sample_type: 'amplicon_16s']
+            input[1] = [p: 'kraken2']
+        """ } }
+        then { assert function.success; assert function.result == 'none' }
+    }
+
+    test("problems: kraken2 without a database, two methods, unused project") {
+        function "speciesIdMethodProblems"
+        when { function { """
+            input[0] = [[id: 'S1', project_id: 'p', sample_type: 'amplicon_targeted'], [id: 'S2', project_id: 'q', sample_type: 'isolate']]
+            input[1] = [['q', 'sylph'], ['q', 'none'], ['z', 'none']]
+            input[2] = [:]
+            input[3] = null
+        """ } }
+        then {
+            assert function.success
+            assert function.result.errors.size() == 2
+            assert function.result.errors[0].contains("project 'q'")
+            assert function.result.errors[1].contains('S1') && !function.result.errors[1].contains('S2')
+            assert function.result.warnings.size() == 1 && function.result.warnings[0].contains('z')
+        }
+    }
+
+    test("no problems: the project has a kraken2 database of its own") {
+        function "speciesIdMethodProblems"
+        when { function { """
+            input[0] = [[id: 'S1', project_id: 'p', sample_type: 'amplicon_targeted']]
+            input[1] = []
+            input[2] = [p: ['/d/k2']]
+            input[3] = null
+        """ } }
+        then { assert function.success; assert function.result == [errors: [], warnings: []] }
+    }
+}

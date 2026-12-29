@@ -1,0 +1,23 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/BCCDC-PHL/threshold/main/assets/schema_project_species_id_methods.json",
+    "title": "BCCDC-PHL/threshold pipeline - params.project_species_id_methods schema",
+    "description": "How the species verdict is decided for each project: one row per project_id. Projects that aren't listed use the default for each sample's sample_type.",
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "project_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.-]+$",
+                "errorMessage": "project_id may only contain letters, numbers, underscores, hyphens and dots (as in the samplesheet)"
+            },
+            "species_id_method": {
+                "type": "string",
+                "enum": ["sylph", "kraken2", "none"],
+                "errorMessage": "species_id_method must be one of: sylph, kraken2, none"
+            }
+        },
+        "required": ["project_id", "species_id_method"]
+    }
+}
