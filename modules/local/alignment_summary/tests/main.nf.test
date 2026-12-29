@@ -20,6 +20,7 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id:'pe', platform:'illumina' ],
+                    'GCF_000005845.2',
                     file("\${projectDir}/modules/local/alignment_summary/tests/data/pe.wgs-metrics.txt", checkIfExists: true),
                     file("\${projectDir}/modules/local/alignment_summary/tests/data/pe.alignment-metrics.txt", checkIfExists: true),
                     file("\${projectDir}/modules/local/alignment_summary/tests/data/pe.isize-metrics.txt", checkIfExists: true)
@@ -33,9 +34,12 @@ nextflow_process {
             def lines = path(process.out.summary.get(0).get(1)).readLines()
             def cols = [lines[0].split('\t'), lines[1].split('\t')].transpose().collectEntries { pair -> [(pair[0]): pair[1]] }
             assertAll(
-                { assert cols.size() == 9 },
+                { assert cols.size() == 12 },
                 { assert cols.sample == 'pe' },
                 { assert cols.platform == 'illumina' },
+                { assert cols.alignment_reference == 'GCF_000005845.2' },
+                { assert cols.alignment_ref_bases_at_30x_frac == '0.00000' },
+                { assert cols.alignment_ref_bases_at_50x_frac == '0.00000' },
                 { assert cols.alignment_mean_depth_x == '0.64' },            // mean_depth
                 { assert cols.alignment_ref_bases_at_1x_frac == '0.45722' },         // frac_ref_1x
                 { assert cols.alignment_reads_aligned_frac == '0.90860' },         // frac_reads_aligned, from the pair row (read1 is 0.92970)
@@ -53,6 +57,7 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id:'ont', platform:'nanopore' ],
+                    'my_reference',
                     file("\${projectDir}/modules/local/alignment_summary/tests/data/ont.wgs-metrics.txt", checkIfExists: true),
                     file("\${projectDir}/modules/local/alignment_summary/tests/data/ont.alignment-metrics.txt", checkIfExists: true),
                     file("\${projectDir}/modules/local/alignment_summary/tests/data/ont.isize-metrics.txt", checkIfExists: true)
@@ -82,6 +87,7 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id:'ont', platform:'nanopore' ],
+                    'my_reference',
                     file("\${projectDir}/modules/local/alignment_summary/tests/data/ont.wgs-metrics.txt", checkIfExists: true),
                     [],
                     []

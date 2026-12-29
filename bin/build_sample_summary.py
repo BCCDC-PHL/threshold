@@ -26,6 +26,7 @@ STAGE_COLUMNS = {
     "dehost": ["dehost_host_pct"],
     "species_check": [
         "expected_taxids",
+        "expected_taxa_names",
         "expected_taxids_source",
         "species_id_method",
         "species_verdict",
@@ -77,10 +78,13 @@ STAGE_COLUMNS = {
         "fastp_duplication_pct",
     ],
     "alignment": [
+        "alignment_reference",
         "alignment_mean_depth_x",
         "alignment_median_depth_x",
         "alignment_ref_bases_at_1x_frac",
         "alignment_ref_bases_at_10x_frac",
+        "alignment_ref_bases_at_30x_frac",
+        "alignment_ref_bases_at_50x_frac",
         "alignment_fold_80_penalty",
         "alignment_reads_aligned_frac",
         "alignment_median_insert_size_bp",

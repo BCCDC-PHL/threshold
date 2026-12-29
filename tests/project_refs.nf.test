@@ -121,6 +121,24 @@ nextflow_function {
         }
     }
 
+    test("referenceName: a fetched reference's accession") {
+
+        function "referenceName"
+
+        when {
+            function {
+                """
+                input[0] = 'GCF_000195955.2.fasta.gz'
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == 'GCF_000195955.2'
+        }
+    }
+
     test("projectRefProblems: a repeated project, a missing file, and an unused project") {
 
         function "projectRefProblems"

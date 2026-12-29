@@ -29,6 +29,13 @@ def isAssemblyAccession(value) {
     return value ==~ /^GC[AF]_\d+(\.\d+)?$/
 }
 
+// What to call a reference in the results, from its file name: the accession of a
+// fetched one (saved as <accession>.fasta.gz), or a local file's name without
+// its extension.
+def referenceName(String file_name) {
+    return file_name.replaceFirst(/\.gz$/, '').replaceFirst(/\.(fasta|fna|fa)$/, '')
+}
+
 // project_id -> reference (as written in the CSV), from the rows nf-schema's
 // samplesheetToList returns. A project listed twice is an error (checked by
 // projectRefProblems), so the last row wins here only in that case.

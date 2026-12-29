@@ -93,7 +93,56 @@ nextflow_function {
 
         then {
             assert function.success
-            assert function.result == "process\ttag\texit_status\tattempts\twork_dir\nCHECKM2_PREDICT\tS2\t1\t2\t/w/3\n"
+            assert function.result == "process\ttag\texit_status\tattempts\twork_dir\tmessage\tlog_file\nCHECKM2_PREDICT\tS2\t1\t2\t/w/3\tNA\tNA\n"
+        }
+    }
+
+    test("lastMessage: the last lines, without colours, tabs or progress bars") {
+
+        function "lastMessage"
+
+        when {
+            function {
+                """
+                input[0] = 'one\\ntwo\\n10%\\r100%\\n\\n\\u001B[31mERROR:\\u001B[0m\\tno genes found\\r\\n'
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == 'two | 100% | ERROR: no genes found'
+        }
+    }
+
+    test("saveTaskLogs: saves what each task printed, and copes with a missing work directory") {
+
+        function "saveTaskLogs"
+
+        when {
+            function {
+                """
+                def work = file("\${workDir}/tasks")
+                ['a', 'b'].each { name -> work.resolve(name).mkdirs() }
+                work.resolve('a/.command.log').text = 'starting\\nout of disk\\n'
+                work.resolve('b/.command.log').text = ''
+                work.resolve('b/.command.err').text = 'x' * 200000 + '\\nlast line\\n'
+                input[0] = [
+                    [process: 'FASTP', tag: 'S1', workdir: work.resolve('a').toString()],
+                    [process: 'FASTP', tag: 'S1', workdir: work.resolve('b').toString()],
+                    [process: 'BLAST', tag: 'a/b', workdir: '/no/such/dir'],
+                    [process: 'BLAST', tag: 'S2', workdir: 'NA'],
+                ]
+                input[1] = file("\${workDir}/logs")
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result.collect { task -> task.log } == ['FASTP.S1.log', 'FASTP.S1.2.log', null, null]
+            assert function.result[0].message == 'starting | out of disk'
+            assert function.result[1].message.size() == 500 && function.result[1].message.endsWith('| last line')
         }
     }
 }

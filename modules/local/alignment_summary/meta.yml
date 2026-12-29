@@ -16,6 +16,9 @@ input:
         type: map
         description: |
           Groovy Map containing sample information. Must include `id` and `platform`.
+    - reference:
+        type: string
+        description: The reference's NCBI assembly accession, or the name of a local file
     - wgs:
         type: file
         description: riker wgs-metrics.txt for this sample
@@ -36,7 +39,7 @@ output:
           description: Groovy Map containing sample information
       - "*.alignment_summary.tsv":
           type: file
-          description: One tab-separated row - sample, platform, mean_depth, median_depth, frac_ref_1x, frac_ref_10x, fold_80_penalty, frac_reads_aligned, median_insert_size
+          description: One tab-separated row - the columns are described in docs/output.md
           pattern: "*.alignment_summary.tsv"
   - depth:
       - meta:

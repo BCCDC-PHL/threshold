@@ -30,10 +30,13 @@ NA = "NA"
 OUTPUT_FIELDS = [
     "sample",
     "platform",
+    "alignment_reference",
     "alignment_mean_depth_x",
     "alignment_median_depth_x",
     "alignment_ref_bases_at_1x_frac",
     "alignment_ref_bases_at_10x_frac",
+    "alignment_ref_bases_at_30x_frac",
+    "alignment_ref_bases_at_50x_frac",
     "alignment_fold_80_penalty",
     "alignment_reads_aligned_frac",
     "alignment_median_insert_size_bp",
@@ -80,6 +83,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--sample", required=True)
     ap.add_argument("--platform", required=True)
+    ap.add_argument("--reference", default="", help="name of the reference: its NCBI assembly accession, or a local file's name (recorded in the output)")
     ap.add_argument("--wgs", required=True, help="riker wgs-metrics.txt")
     ap.add_argument("--alignment", default=None, help="riker alignment-metrics.txt")
     ap.add_argument("--isize", default=None, help="riker isize-metrics.txt (omit or empty for unpaired reads)")
@@ -104,10 +108,13 @@ def main():
             [
                 args.sample,
                 args.platform,
+                args.reference or NA,
                 pick(wgs, "mean_coverage"),
                 pick(wgs, "median_coverage"),
                 pick(wgs, "frac_bases_at_1x"),
                 pick(wgs, "frac_bases_at_10x"),
+                pick(wgs, "frac_bases_at_30x"),
+                pick(wgs, "frac_bases_at_50x"),
                 pick(wgs, "fold_80_base_penalty"),
                 pick(aln, "frac_aligned"),
                 pick(isize, "median_insert_size"),
