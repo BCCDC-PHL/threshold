@@ -1,0 +1,43 @@
+nextflow_process {
+
+    name "Test the checks listed by SPECCHECK_COLLECT"
+    script "../main.nf"
+    process "SPECCHECK_COLLECT"
+
+    tag "modules"
+    tag "modules_local"
+    tag "speccheck_collect"
+
+    // Not stubbed: runs speccheck on made-up QUAST, sylph, CheckM2 and depth
+    // results. `speccheck_checks.py` fails, and there's no output, if its
+    // results aren't the same as speccheck's.
+
+    test("a poor assembly: every check, with its value, cutoffs and result") {
+
+        when {
+            process {
+                """
+                def data = "\${projectDir}/tests/data/speccheck_checks"
+                input[0] = [
+                    [ id:'S1', platform:'illumina' ],
+                    [file("\${data}/poor.quast.tsv", checkIfExists: true), file("\${data}/sylph.tsv", checkIfExists: true), file("\${data}/poor.checkm2_quality_report.tsv", checkIfExists: true), file("\${data}/depth.tsv", checkIfExists: true)],
+                    'Escherichia coli',
+                    file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def lines = path(process.out.checks.get(0).get(1)).readLines()
+            assert lines.first() == 'sample\ttool\tmetric\tvalue\toperator\twarn_cutoff\tfail_cutoff\tsource\tstatus'
+            // passed, a warning, and failed
+            assert 'S1\tSylph\ttop_sequence_abundance_percent\t95.8\t>=\t85\t70\tthreshold\tPASS' in lines
+            assert 'S1\tCheckm\tContamination\t9.7\t<=\t2\t16\tqualibact-v1.0\tWARN' in lines
+            assert 'S1\tQuast\tN50\t18000\t>=\t23000\t20000\tqualibact-v1.0\tFAIL' in lines
+            // from the separate comparison with QualiBact
+            assert 'S1\tQualiBact\tN50\t18000\t>=\t23000\t20000\tqualibact\tFAIL' in lines
+        }
+    }
+}

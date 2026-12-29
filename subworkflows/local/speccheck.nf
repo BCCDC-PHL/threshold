@@ -56,6 +56,7 @@ workflow SPECCHECK {
     ch_sylph_profile    // tuple(meta, profile.tsv) - from SPECIES_ID (SPECIES_ID.sylph_pooled: same-group hits as one row)
     ch_fastp_json       // tuple(meta, json) - from READ_QC_AND_DEHOSTING (Illumina only)
     ch_depth            // tuple(meta, depth.tsv) - GHRU-style depth table from ALIGNMENT_QC (isolates with a reference)
+    outdir              // val - base output directory
 
     main:
 
@@ -128,6 +129,18 @@ workflow SPECCHECK {
 
         def speccheck_collect_out = SPECCHECK_COLLECT(ch_collect_routed)
         ch_results = speccheck_collect_out.result
+
+        // Every check of every sample, to explain the results. Nothing else in the
+        // pipeline uses it.
+        speccheck_collect_out.checks
+            .map { _meta, tsv -> tsv }
+            .collectFile(
+                name: 'speccheck_checks.tsv',
+                storeDir: "${outdir}/summary/stage_tables",
+                sort: { file -> file.name },   // by file name (= sample), not full work-dir path, so row order is stable across runs
+                keepHeader: true,   // each file has the header; keep it once
+                skip: 1
+            )
 
         // collect() emits nothing if no sample reached speccheck, so the
         // summary doesn't run; ifEmpty([]) gives SAMPLE_SUMMARY its usual

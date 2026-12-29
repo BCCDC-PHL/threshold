@@ -122,7 +122,8 @@ workflow THRESHOLD {
         assembly_analysis_out.busco_report,
         species_id_out.sylph_pooled,
         read_qc_and_dehosting_out.fastp_json,
-        alignment_qc_out.depth
+        alignment_qc_out.depth,
+        outdir
     )
 
     //

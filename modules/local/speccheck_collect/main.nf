@@ -32,6 +32,8 @@ process SPECCHECK_COLLECT {
     // glob matches both and emits a list.
     tuple val(meta), path("${task.ext.prefix ?: meta.id}.speccheck.csv"),          emit: result
     tuple val(meta), path("detailed.${task.ext.prefix ?: meta.id}.speccheck.csv"), emit: detailed, optional: true
+    // Every check with its value, cutoffs and result (see bin/speccheck_checks.py)
+    tuple val(meta), path("${task.ext.prefix ?: meta.id}.speccheck_checks.tsv"),   emit: checks, optional: true
     tuple val("${task.process}"), val('speccheck'), eval("speccheck --version 2>&1 | sed 's/.*version: //'"), topic: versions, emit: versions_speccheck
 
     when:
@@ -57,6 +59,16 @@ process SPECCHECK_COLLECT {
         --criteria-file ${criteria} \\
         ${args} \\
         --output-file ${prefix}.speccheck.csv
+
+    # Only explains the result, so don't lose the result if this fails.
+    speccheck_checks.py \\
+        --sample '${meta.id}' \\
+        --organism '${species}' \\
+        --assembly-type ${assembly_type} \\
+        --criteria ${criteria} \\
+        ${prefix}.speccheck.csv detailed.${prefix}.speccheck.csv > checks.tsv \\
+        && mv checks.tsv ${prefix}.speccheck_checks.tsv \\
+        || echo 'WARNING: could not list the checks' >&2
     """
 
     stub:
@@ -66,5 +78,6 @@ process SPECCHECK_COLLECT {
     # to it), so tests can check the per-project routing
     printf 'sample_id,speccheck_qc,criteria\\n%s,PASS,%s\\n' '${meta.id}' "\$(basename \$(readlink criteria.csv))" > ${prefix}.speccheck.csv
     cp ${prefix}.speccheck.csv detailed.${prefix}.speccheck.csv
+    printf 'sample\\ttool\\tmetric\\tvalue\\toperator\\twarn_cutoff\\tfail_cutoff\\tsource\\tstatus\\n%s\\tQuast\\tN50\\t50000\\t>=\\tNA\\t2000\\tstub\\tPASS\\n' '${meta.id}' > ${prefix}.speccheck_checks.tsv
     """
 }
