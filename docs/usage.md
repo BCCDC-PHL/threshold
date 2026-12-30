@@ -31,9 +31,10 @@ The pipeline does not try to infer what kind of library each sample is - it take
 | `busco_lineage`          | no       | BUSCO lineage dataset to use for this sample, e.g. `enterobacteriaceae_odb12.2`. Overrides the lineage that would be looked up from the species. Only used with `--busco_db`.                                                                                                                                                                                                                                                                                                                                            |
 | `project_id`             | no       | Project the sample belongs to (letters, numbers, `_`, `-`, `.`). Samples sharing a `project_id` get their own MultiQC report and `sample_summary.csv` (see [Per-group reports](#per-group-reports)).                                                                                                                                                                                                                                                                                                                     |
 | `tags`                   | no       | Free-form labels, colon-separated (e.g. `rerun:validation`), the same format as nf-core/seqinspector. Each tag gets its own report and summary.                                                                                                                                                                                                                                                                                                                                                                          |
+| `control`                | no       | `positive` or `negative` if the sample is a control, else empty. It's reported with the results, but doesn't change them.                                                                                                                                                                                                                                                                                                                                                                                                |
 | `publish_dehosted_reads` | no       | `true` to publish this sample's final (dehosted) reads to `by_sample/<sample>/dehost/`. Off by default; `--publish_dehosted_reads` turns it on for all samples.                                                                                                                                                                                                                                                                                                                                                          |
 
-Every column describes the sample, not the run, so all rows for the same `sample` must agree on `platform`, `sample_type`, `expected_taxid`, `reference`, `genome_size`, `busco_lineage`, `project_id`, `tags` and `publish_dehosted_reads`.
+Every column describes the sample, not the run, so all rows for the same `sample` must agree on `platform`, `sample_type`, `expected_taxid`, `reference`, `genome_size`, `busco_lineage`, `project_id`, `tags`, `control` and `publish_dehosted_reads`.
 
 ### Multiple runs of the same sample
 
@@ -87,7 +88,24 @@ some_other_project,skip
 - Every sample is tagged with the run's directory name (`--no-run-tag` turns this off), and nanopore samples whose `type` is `negative_control` or `positive_control` are tagged with that.
 - A sample name used in several projects, usually a control, becomes `<sample>_<project>`.
 - Samples without FASTQ files can't be in the samplesheet: they are listed as a warning, as are FASTQ files that belong to no sample.
-- Columns such as `expected_taxid` are not filled in: add them by hand, or set them per project (below). An existing file is only replaced with `--force`.
+- Columns such as `reference` are not filled in: add them by hand, or set them per project (below). `expected_taxid` is only filled in for positive controls that have one (see below). An existing file is only replaced with `--force`.
+
+### Controls
+
+`make_samplesheet.py --control-patterns` says which samples are controls, by their sample ID. Each project can have several patterns:
+
+```csv title="control_patterns.csv"
+project_id,pattern,control,expected_taxid
+cpo_production,NTC-\d+,negative,
+cpo_production,ATCC.*,positive,562
+covid-19_production,"NEG[0-9]{1,2}",negative,
+```
+
+- `pattern` is a Python regular expression that has to match the **whole** sample ID: `NTC` doesn't match `NTC-1`. Add `(?i)` at the start to ignore case. Put double quotes around a pattern that has a comma.
+- The sample ID is the one on the run's own sample sheet, before the script changes any. The project ID is the translated one, if you use `--project-translations`.
+- `expected_taxid` is optional, for positive controls that aren't what the project's samples are expected to be. It needs `--species_id_manifest`, as any `expected_taxid` does. A positive control with no `expected_taxid` is checked against its project's expected taxa.
+- A nanopore sample whose `type` is `negative_control` or `positive_control` is a control even if no pattern matches. If a pattern disagrees with it, the pattern is used, with a warning.
+- A sample that matches patterns that disagree stops the script. The controls it found are listed, and so are projects that have patterns but no matching samples.
 
 ## Expected taxa per project
 

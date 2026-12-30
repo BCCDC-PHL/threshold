@@ -1,3 +1,3 @@
-sample,fastq_1,fastq_2,platform,sample_type,expected_taxid,reference,genome_size,project_id,tags
-SAMPLE_PE,tests/data/reads/illumina/SAMPLE_PE_R1.fastq.gz,tests/data/reads/illumina/SAMPLE_PE_R2.fastq.gz,illumina,isolate,,,,project_a,synthetic
-SAMPLE_ONT,tests/data/reads/nanopore/SAMPLE_ONT.fastq.gz,,nanopore,isolate,,,,project_b,synthetic:nanopore
+sample,fastq_1,fastq_2,platform,sample_type,expected_taxid,reference,genome_size,project_id,tags,control
+SAMPLE_PE,tests/data/reads/illumina/SAMPLE_PE_R1.fastq.gz,tests/data/reads/illumina/SAMPLE_PE_R2.fastq.gz,illumina,isolate,,,,project_a,synthetic,positive
+SAMPLE_ONT,tests/data/reads/nanopore/SAMPLE_ONT.fastq.gz,,nanopore,isolate,,,,project_b,synthetic:nanopore,

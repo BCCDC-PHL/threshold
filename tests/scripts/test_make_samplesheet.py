@@ -63,6 +63,7 @@ class Illumina(RunDirectory):
         self.assertEqual(rows[1], {
             "sample": "A1", "fastq_1": "A1_S1_L002_R1_001.fastq.gz", "fastq_2": "A1_S1_L002_R2_001.fastq.gz", "platform": "illumina",
             "sample_type": "amplicon_tiling", "project_id": "flu_production", "tags": f"dev:{NEXTSEQ}",
+            "control": "", "expected_taxid": "",
         })  # fmt: skip
         self.assertIn("NOT in the samplesheet: D1", result.stderr)
 
@@ -144,6 +145,7 @@ class Nanopore(RunDirectory):
             ("NTC_flu_production", "flu_production", "amplicon_tiling", "d_0.fastq.gz", f"negative_control:{GRIDION}"),
         ])  # fmt: skip
         self.assertEqual({(r["platform"], r["fastq_2"]) for r in rows}, {("nanopore", "")})
+        self.assertEqual([r["control"] for r in rows], ["", "", "", "negative", "negative"])
         self.assertIn("not on the SampleSheet: barcode09", result.stderr)
 
     def test_combined_files_once_complete(self):
@@ -159,6 +161,69 @@ class Nanopore(RunDirectory):
         self.write(f"{GRIDION}/fastq_pass/barcode01/a_0.fastq.gz")
         self.assertIn("(no project)", self.make(GRIDION)[0].stderr)
         self.assertEqual(self.make(GRIDION, types=",isolate\n")[1][0]["project_id"], "")
+
+
+class Controls(RunDirectory):
+    PATTERNS = ["cpo_production,NTC-\\d+,negative,", "cpo_production,NEG.*,negative,", "cpo_production,ATCC.*,positive,562", "flu_production,POS,positive,"]
+
+    def make_with(self, patterns, names, *options, header="project_id,pattern,control,expected_taxid"):
+        """names: of samples, all in cpo_production unless they're a (name, project) pair."""
+        samples = [n if isinstance(n, tuple) else (n, "cpo_production") for n in names]
+        files = sorted({f"{name}_S1_{read}" for name, _ in samples for read in ("R1", "R2")})
+        self.illumina(f"{NEXTSEQ}/Analysis/1", "Data/SampleSheet.csv", "Data/fastq", samples, files)
+        self.write("controls.csv", "\n".join([header, *patterns, ""]))
+        result, rows = self.make(NEXTSEQ, "--control-patterns", os.path.join(self.tmp, "controls.csv"), *options)
+        return result, {r["sample"]: (r["control"], r["expected_taxid"]) for r in rows}
+
+    def test_several_patterns_for_a_project(self):
+        result, found = self.make_with(self.PATTERNS, ["A1", "NTC-1", "NEG-x", "ATCC25922", ("POS", "flu_production")])
+        self.assertEqual(found, {"A1": ("", ""), "NTC-1": ("negative", ""), "NEG-x": ("negative", ""), "ATCC25922": ("positive", "562"), "POS": ("positive", "")}, result.stderr)
+        self.assertIn("negative controls: NTC-1, NEG-x", result.stderr)
+
+    def test_the_whole_id_has_to_match(self):
+        self.assertEqual(self.make_with(self.PATTERNS, ["NTC-1b", "SNEG-1"])[1], {"NTC-1b": ("", ""), "SNEG-1": ("", "")})
+
+    def test_only_the_projects_own_patterns(self):
+        result, found = self.make_with(self.PATTERNS, ["POS", ("NTC-1", "flu_production")])
+        self.assertEqual(found, {"POS": ("", ""), "NTC-1": ("", "")})
+        self.assertIn("cpo_production: has control patterns, but none of its samples match", result.stderr)
+
+    def test_the_original_id_and_the_translated_project(self):
+        # A nanopore run, because an Illumina sample can only be in one project
+        self.write("controls.csv", "project_id,pattern,control\ncpo_production,NTC-\\d+,negative\nflu_production,NTC-\\d+,negative\n")
+        self.write("translations.csv", "samplesheet_project_id,translated_project_id\n1234,cpo_production\n")
+        self.write(f"{GRIDION}/{ONT_SHEET}", "barcode,alias,type\nbarcode01,NTC-1_1234,test_sample\nbarcode02,NTC-1_flu_production,test_sample\n")
+        for barcode in ("barcode01", "barcode02"):
+            self.write(f"{GRIDION}/fastq_pass/{barcode}/a_0.fastq.gz")
+        controls, translations = (os.path.join(self.tmp, name) for name in ("controls.csv", "translations.csv"))
+        result, rows = self.make(GRIDION, "--control-patterns", controls, "--project-translations", translations)
+        self.assertEqual({r["sample"]: r["control"] for r in rows}, {"NTC-1_cpo_production": "negative", "NTC-1_flu_production": "negative"}, result.stderr)
+
+    def test_a_pattern_is_used_over_the_nanopore_type(self):
+        self.write("controls.csv", "project_id,pattern,control\ncpo_production,C1,positive\n")
+        self.write(f"{GRIDION}/{ONT_SHEET}", "barcode,alias,type\nbarcode01,C1_cpo_production,negative_control\n")
+        self.write(f"{GRIDION}/fastq_pass/barcode01/a_0.fastq.gz")
+        result, rows = self.make(GRIDION, "--control-patterns", os.path.join(self.tmp, "controls.csv"))
+        self.assertEqual([r["control"] for r in rows], ["positive"])
+        self.assertIn("warning: C1 is a negative control on the run's sample sheet", result.stderr)
+
+    def test_mistakes_stop_it(self):
+        for patterns, message in [
+            (["cpo_production,N.*,negative,", "cpo_production,NTC-1,positive,"], "matches several control patterns that disagree"),
+            (["cpo_production,N.*,positive,562", "cpo_production,NTC-1,positive,1280"], "matches several control patterns that disagree"),
+            (["cpo_production,NTC-(,negative,"], "isn't a valid regular expression"),
+            (["cpo_production,NTC-1{1,2},negative,"], "put double quotes around it"),
+            (["cpo_production,NTC-1,blank,"], "control must be one of positive, negative"),
+            (["cpo_production,NTC-1,negative,562"], "a negative control can't have an expected_taxid"),
+            (["cpo_production,NTC-1,positive,E. coli"], "must be an NCBI taxid"),
+            (["cpo_production,,negative,"], "no pattern"),
+        ]:
+            with self.subTest(message=message, patterns=patterns):
+                result, found = self.make_with(patterns, ["NTC-1"])
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assertEqual(found, {})
+        self.assertEqual(self.make_with(['cpo_production,"NTC-1{1,2}",negative,'], ["NTC-11"])[1], {"NTC-11": ("negative", "")})
 
 
 class Inputs(RunDirectory):

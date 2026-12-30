@@ -18,6 +18,15 @@ columns are ignored). --sample-types is then looked up by the translated ID:
   samplesheet_project_id,translated_project_id
   1234,cpo_production
 
+--control-patterns says which samples are controls, by their sample ID:
+  project_id,pattern,control,expected_taxid
+  cpo_production,NTC-\\d+,negative,
+  cpo_production,ATCC.*,positive,562
+A project can have several rows. `pattern` is a Python regular expression that has to
+match the whole sample ID, as it is on the run's own sample sheet. `expected_taxid` is
+optional, and only for positive controls that aren't what the project's samples are
+expected to be. Projects are looked up by the translated ID.
+
 What it reads (always the latest demultiplexing, and the SampleSheet used for it):
   NextSeq     Analysis/<N>/Data/fastq             Analysis/<N>/Data/SampleSheet*.csv
   MiSeq i100  Analysis/<N>/Data/BCLConvert/fastq  Analysis/<N>/inputs/SampleSheet*.csv
@@ -27,7 +36,8 @@ Illumina samples and projects come from Sample_ID and ProjectName in
 underscore.
 
 Every sample is tagged with the run's directory name, and nanopore controls with
-their `type` (negative_control, positive_control). A sample in several FASTQ
+their `type` (negative_control, positive_control), which is also used for the
+`control` column if no pattern matches. A sample in several FASTQ
 files (lanes, nanopore chunks) gets one row per file or pair, which the pipeline
 joins. Samples without FASTQ files can't be included and are reported.
 """
@@ -42,11 +52,13 @@ import sys
 
 SAMPLE_TYPES = ("isolate", "metagenomic", "amplicon_16s", "amplicon_tiling", "amplicon_targeted", "unknown")
 SKIP = "skip"
-FIELDS = ["sample", "fastq_1", "fastq_2", "platform", "sample_type", "project_id", "tags"]
+FIELDS = ["sample", "fastq_1", "fastq_2", "platform", "sample_type", "project_id", "tags", "control", "expected_taxid"]
+CONTROLS = ("positive", "negative")
 ILLUMINA_FASTQ = re.compile(r"(?P<sample>.+)_S\d+(?:_L(?P<lane>\d{3}))?_(?P<read>R[12])_(?P<chunk>\d{3})\.fastq\.gz")
 
-# One sample as the run describes it; fastqs is a list of (read 1, read 2 or "").
-Sample = collections.namedtuple("Sample", "name project fastqs tags")
+# One sample as the run describes it; fastqs is a list of (read 1, read 2 or ""). control is
+# "positive", "negative" or "", and expected_taxid only has a value for some positive controls.
+Sample = collections.namedtuple("Sample", "name project fastqs tags control expected_taxid", defaults=("", ""))
 
 
 def warn(message):
@@ -188,7 +200,8 @@ def nanopore_samples(run_dir, samplesheet):
             directory = os.path.join(separate, name) if name else separate if len(rows) == 1 and not barcode else None
             paths = sorted(glob.glob(os.path.join(glob.escape(directory), "*.fastq.gz"))) if directory else []
         tags = [row["type"]] if row.get("type") in ("negative_control", "positive_control") else []
-        samples.append(Sample(sample, project, [(p, "") for p in paths], tags))
+        control = tags[0].removesuffix("_control") if tags else ""
+        samples.append(Sample(sample, project, [(p, "") for p in paths], tags, control))
     left = {n for n in os.listdir(fastq_dir) if n.endswith(".fastq.gz") or os.path.isdir(os.path.join(fastq_dir, n))}
     left = {n for n in left if use_combined or not n.endswith(".fastq.gz")}
     return samples, samplesheet, fastq_dir, sorted(left - used)
@@ -227,6 +240,53 @@ def load_translations(path):
     return translations
 
 
+def load_control_patterns(path):
+    """project ID -> list of (compiled pattern, "positive" or "negative", expected taxid or "")."""
+    patterns = collections.defaultdict(list)
+    with open(path, encoding="utf-8-sig", newline="") as fh:
+        reader = csv.DictReader(fh)
+        if not {"project_id", "pattern", "control"} <= set(reader.fieldnames or []):
+            fail(f"{path}: needs project_id, pattern and control columns")
+        for row in reader:
+            where = f"{path}, line {reader.line_num}"
+            if None in row:
+                fail(f"{where}: too many columns. If the pattern has a comma, put double quotes around it")
+            project, pattern, control, taxid = ((row.get(column) or "").strip() for column in ("project_id", "pattern", "control", "expected_taxid"))
+            if not (project or pattern or control or taxid):
+                continue
+            if not pattern:
+                fail(f"{where}: no pattern")
+            if control not in CONTROLS:
+                fail(f"{where}: control must be one of {', '.join(CONTROLS)}, not '{control}'")
+            if taxid and control == "negative":
+                fail(f"{where}: a negative control can't have an expected_taxid")
+            if taxid and not re.fullmatch(r"[1-9][0-9]*", taxid):
+                fail(f"{where}: expected_taxid must be an NCBI taxid (a positive integer), not '{taxid}'")
+            try:
+                patterns[project].append((re.compile(pattern), control, taxid))
+            except re.error as error:
+                fail(f"{where}: '{pattern}' isn't a valid regular expression: {error}")
+    return patterns
+
+
+def find_controls(samples, patterns):
+    """Set `control` and `expected_taxid` for the samples that match a pattern of their project."""
+    found = []
+    for s in samples:
+        matches = [(control, taxid, pattern.pattern) for pattern, control, taxid in patterns.get(s.project, ()) if pattern.fullmatch(s.name)]
+        controls = {control for control, _, _ in matches}
+        taxids = {taxid for _, taxid, _ in matches if taxid}
+        if len(controls) > 1 or len(taxids) > 1:
+            fail(f"sample {s.name} of project '{s.project}' matches several control patterns that disagree: {', '.join(p for _, _, p in matches)}")
+        if matches:
+            control = controls.pop()
+            if s.control and s.control != control:
+                warn(f"{s.name} is a {s.control} control on the run's sample sheet, but a {control} one by its pattern, which is used")
+            s = s._replace(control=control, expected_taxid=taxids.pop() if taxids else "")
+        found.append(s)
+    return found
+
+
 def distinct_names(samples):
     """The same sample name in several projects (usually controls) is several samples: add the project to it."""
     projects = collections.defaultdict(set)
@@ -245,7 +305,9 @@ def merge_repeats(samples):
         if s.name in merged:
             warn(f"{s.name} is listed more than once: its reads will be joined")
             first = merged[s.name]
-            s = first._replace(fastqs=first.fastqs + s.fastqs, tags=sorted(set(first.tags + s.tags)))
+            if first.control != s.control:
+                warn(f"{s.name} isn't always the same kind of control: {first.control or s.control} is used")
+            s = first._replace(fastqs=first.fastqs + s.fastqs, control=first.control or s.control, tags=sorted(set(first.tags + s.tags)))
         merged[s.name] = s
     return list(merged.values())
 
@@ -256,6 +318,7 @@ def main():
     ap.add_argument("--sample-types", required=True, help="CSV of project_id,sample_type")
     ap.add_argument("--default-sample-type", choices=SAMPLE_TYPES, help="sample type for projects that --sample-types doesn't list (default: stop)")
     ap.add_argument("--project-translations", help="CSV of samplesheet_project_id,translated_project_id: project IDs to replace")
+    ap.add_argument("--control-patterns", help="CSV of project_id,pattern,control[,expected_taxid]: which samples are controls")
     ap.add_argument("-o", "--output", help="samplesheet to write (default: stdout)")
     ap.add_argument("--samplesheet", help="the run's SampleSheet, if it isn't found or is the wrong one")
     ap.add_argument("--tags", default="", help="more tags for every sample, separated by colons")
@@ -270,6 +333,7 @@ def main():
         fail(f"{args.output} exists, and may have been edited: use --force to replace it")
     types = load_sample_types(args.sample_types)
     translations = load_translations(args.project_translations) if args.project_translations else {}
+    patterns = load_control_patterns(args.control_patterns) if args.control_patterns else {}
     if os.path.isdir(os.path.join(run_dir, "Analysis")):
         platform, reader = "illumina", illumina_samples
     elif os.path.isdir(os.path.join(run_dir, "fastq_pass")) or os.path.isdir(os.path.join(run_dir, "fastq_pass_combined")):
@@ -293,7 +357,10 @@ def main():
         blank = "\n(for samples without a project, add a row with an empty project_id)" if "" in unlisted else ""
         fail(f"projects on this run that {args.sample_types} doesn't list:\n{lines}\nAdd each with its sample type, or `{SKIP}`.{blank}")
     skipped = collections.Counter(s.project for s in samples if types[s.project] == SKIP)
-    samples = merge_repeats(distinct_names([s for s in samples if types[s.project] != SKIP]))
+    # Before distinct_names, which changes the IDs of controls that are in several projects
+    samples = find_controls([s for s in samples if types[s.project] != SKIP], patterns)
+    unmatched = sorted(project for project in {s.project for s in samples} & set(patterns) if not any(s.control for s in samples if s.project == project))
+    samples = merge_repeats(distinct_names(samples))
 
     run_tags = [t for t in args.tags.split(":") if t] + ([] if args.no_run_tag else [os.path.basename(run_dir)])
     problems = [f"tag '{t}' may only contain letters, numbers, _ and -" for t in run_tags if not re.fullmatch(r"[\w-]+", t, re.ASCII)]
@@ -309,7 +376,7 @@ def main():
     rows = []
     for s in samples:
         for first, second in s.fastqs:
-            values = [s.name, first, second, platform, types[s.project], s.project, ":".join(s.tags + run_tags)]
+            values = [s.name, first, second, platform, types[s.project], s.project, ":".join(s.tags + run_tags), s.control, s.expected_taxid]
             rows.append(dict(zip(FIELDS, values)))
     if not rows:
         fail("no samples with FASTQ files to write")
@@ -324,6 +391,12 @@ def main():
     written = [s for s in samples if s.fastqs]
     for (project, kind), n in sorted(collections.Counter((s.project, types[s.project]) for s in written).items()):
         print(f"  {project or '(no project)'} ({kind}): {n} sample(s)", file=sys.stderr)
+    for control in CONTROLS:
+        names = [s.name for s in written if s.control == control]
+        if names:
+            print(f"  {control} controls: {', '.join(names)}", file=sys.stderr)
+    for project in unmatched:
+        print(f"  {project or '(no project)'}: has control patterns, but none of its samples match", file=sys.stderr)
     for project, n in sorted(skipped.items()):
         print(f"  {project or '(no project)'}: {n} sample(s) skipped", file=sys.stderr)
     print(f"wrote {len(written)} samples ({len(rows)} rows)", file=sys.stderr)
