@@ -220,7 +220,7 @@ kraken2, if run) found with the taxa the sample should be.
 | Column                       | Meaning                                                                                                                                                                         |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `species_id_method`          | The tool that decides: `sylph`, `kraken2` or `none`.                                                                                                                            |
-| `species_verdict`            | That tool's verdict (`sylph_verdict` or `kraken2_verdict`), or `not_checked` for `none`. For isolates, speccheck only runs if it's `match` or `not_checked`.                    |
+| `species_verdict`            | That tool's verdict (`sylph_verdict` or `kraken2_verdict`), or `not_checked` for `none`. For isolates, speccheck only runs if it's `match`, `mixed` or `not_checked`.           |
 | `species_top_name`           | The most abundant species: sylph's, or for `kraken2`, Bracken's if it ran, else kraken2's. The best one of the pool when in a species group.                                    |
 | `species_top_pct`            | That species' percentage of **all** reads, whichever the tool. (`kraken2_top_pct` and `bracken_top_pct` are percentages of the classified reads.) For a species group, the sum. |
 | `species_top_canonical_name` | The species speccheck and BUSCO use if it's in a species group, or `NA`.                                                                                                        |
