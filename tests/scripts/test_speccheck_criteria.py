@@ -1,16 +1,10 @@
-"""Tests for bin/build_speccheck_criteria.py and bin/select_speccheck_criteria.py."""
+"""Tests for bin/build_speccheck_criteria.py."""
 
-import csv
 import importlib.util
-import io
-import subprocess
-import sys
-import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SELECT = REPO / "bin" / "select_speccheck_criteria.py"
 DEFAULT = REPO / "assets" / "speccheck_criteria.csv"
 
 spec = importlib.util.spec_from_file_location("build_speccheck_criteria", REPO / "bin" / "build_speccheck_criteria.py")
@@ -69,20 +63,6 @@ class TestMerge(unittest.TestCase):
             self.merged(row("all", "all", "", field="N5", operator="drop"))
 
 
-class TestSelect(unittest.TestCase):
-    def select(self, assembly_type, rows):
-        with tempfile.NamedTemporaryFile("w", suffix=".csv") as f:
-            f.write(build.render(rows))
-            f.flush()
-            out = subprocess.run([sys.executable, SELECT, "--assembly-type", assembly_type, f.name], check=True, capture_output=True, text=True)
-        return short(csv.DictReader(io.StringIO(out.stdout)))
-
-    def test_only_rows_for_the_assembly_type(self):
-        rows = [row("all", "all", "1"), row("all", "short", "2"), row("E. coli", "long", "3")]
-        self.assertEqual(self.select("short", rows), [("all", "all", "1"), ("all", "short", "2")])
-        self.assertEqual(self.select("long", rows), [("E. coli", "long", "3"), ("all", "all", "1")])
-
-
 class TestDefaultCriteria(unittest.TestCase):
     rows = build.read_rows(DEFAULT)
 
@@ -93,8 +73,10 @@ class TestDefaultCriteria(unittest.TestCase):
         for field in ["# contigs (>= 0 bp)", "N50", "Total length (>= 0 bp)", "GC (%)"]:
             self.assertIn(("Quast", field), fields)
 
-    def test_species_reads_only_gives_a_warning(self):
-        self.assertEqual({r["severity"] for r in self.rows if r["field"] == "top_sequence_abundance_percent"}, {"warn"})
+    def test_what_has_a_qc_rule_is_not_here_too(self):
+        fields = {(r["software"], r["field"]) for r in self.rows}
+        for metric in [("Sylph", "top_sequence_abundance_percent"), ("Fastp", "after_filtering_q30_rate"), ("Busco", "Complete"), ("Busco", "Missing")]:
+            self.assertNotIn(metric, fields)
 
 
 if __name__ == "__main__":

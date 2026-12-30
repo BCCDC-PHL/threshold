@@ -21,9 +21,9 @@ process SPECCHECK_COLLECT {
     // QC outputs speccheck can parse (QUAST report.tsv, sylph profile, fastp
     // JSON, CheckM2 quality report). Each is staged into its own numbered
     // directory: QUAST's and sylph's files are both named <sample>.tsv here.
-    // criteria: this sample's file - the default, or the default with its
-    // project's overrides applied (see SPECCHECK_CRITERIA).
-    tuple val(meta), path(qc_files, stageAs: 'inputs/?/*'), val(organism), path(criteria, stageAs: 'criteria.csv')
+    tuple val(meta), path(qc_files, stageAs: 'inputs/?/*'), val(organism)
+    path  criteria, stageAs: 'criteria.csv'   // the published cutoffs for each species
+    path  qc_rules, stageAs: 'qc_rules/?/*'   // QC rules files, the ones that take precedence last. They replace the published cutoffs.
 
     output:
     // speccheck writes two files per sample: the concise <prefix>.speccheck.csv
@@ -51,14 +51,15 @@ process SPECCHECK_COLLECT {
     """
     printf 'sample_id,species\\n%s,%s\\n' '${meta.id}' '${species}' > metadata.csv
 
-    select_speccheck_criteria.py --assembly-type ${assembly_type} ${criteria} > ${assembly_type}_criteria.csv
+    qc_rules.py speccheck --project-id '${meta.project_id ?: ''}' --control '${meta.control ?: ''}' --sample-type '${meta.sample_type ?: ''}' --platform ${meta.platform} \\
+        --species '${species}' --criteria ${criteria} ${qc_rules} > sample_criteria.csv
 
     speccheck collect inputs/*/* \\
         --sample '${meta.id}' \\
         --organism '${species}' \\
         --assembly-type ${assembly_type} \\
         --metadata metadata.csv \\
-        --criteria-file ${assembly_type}_criteria.csv \\
+        --criteria-file sample_criteria.csv \\
         ${args} \\
         --output-file ${prefix}.speccheck.csv
 
@@ -67,7 +68,7 @@ process SPECCHECK_COLLECT {
         --sample '${meta.id}' \\
         --organism '${species}' \\
         --assembly-type ${assembly_type} \\
-        --criteria ${assembly_type}_criteria.csv \\
+        --criteria sample_criteria.csv \\
         detailed.${prefix}.speccheck.csv > checks.tsv \\
         && mv checks.tsv ${prefix}.speccheck_checks.tsv \\
         || echo 'WARNING: could not list the checks' >&2
@@ -76,9 +77,7 @@ process SPECCHECK_COLLECT {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    # records which criteria file the sample was given (the staged name is a link
-    # to it), so tests can check the per-project routing
-    printf 'sample_id,speccheck_qc,criteria\\n%s,PASS,%s\\n' '${meta.id}' "\$(basename \$(readlink criteria.csv))" > ${prefix}.speccheck.csv
+    printf 'sample_id,speccheck_qc\\n%s,PASS\\n' '${meta.id}' > ${prefix}.speccheck.csv
     cp ${prefix}.speccheck.csv detailed.${prefix}.speccheck.csv
     printf 'sample\\ttool\\tmetric\\tvalue\\toperator\\twarn_cutoff\\tfail_cutoff\\tsource\\tstatus\\n%s\\tQuast\\tN50\\t50000\\t>=\\tNA\\t2000\\tstub\\tPASS\\n' '${meta.id}' > ${prefix}.speccheck_checks.tsv
     """

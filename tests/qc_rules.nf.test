@@ -1,0 +1,66 @@
+nextflow_function {
+
+    name "QC rules: problems with the user's file"
+    script "../subworkflows/local/qc_rules.nf"
+    tag "functions"
+
+    // The columns: project_id, species, control, sample_type, platform, metric,
+    // warn_below, fail_below, warn_above, fail_above, source
+
+    test("qcRulesProblems: none") {
+
+        function "qcRulesProblems"
+
+        when {
+            function {
+                """
+                input[0] = [[id: 'S1', project_id: 'proj_a']]
+                input[1] = [
+                    [[], [], [], [], [], 'sylph_expected_pct', [], 80, [], [], []],
+                    ['proj_a', [], [], [], [], 'sylph_expected_pct', [], 0, [], [], []],
+                    ['proj_a', 'Escherichia coli', [], [], 'illumina', 'assembly_n_contigs', [], [], 200, 500, 'lab'],
+                    ['proj_a', [], 'positive', [], [], 'assembly_gc_pct', [], [], [], [], []],
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == [errors: [], warnings: []]
+        }
+    }
+
+    test("qcRulesProblems: every kind") {
+
+        function "qcRulesProblems"
+
+        when {
+            function {
+                """
+                input[0] = [[id: 'S1', project_id: 'proj_a'], [id: 'S2']]
+                input[1] = [
+                    ['proj_a', 'Escherichia coli', [], [], [], 'sylph_expected_pct', [], 80, [], [], []],
+                    ['proj_a', [], [], [], [], 'kraken2_expected_pct', 90, 80, [], [], []],
+                    ['proj_a', [], [], [], [], 'assembly_n50_bp', 10, 20, [], [], []],
+                    ['proj_a', [], [], [], [], 'assembly_n_contigs', [], [], 500, 200, []],
+                    ['proj_b', [], [], [], [], 'assembly_gc_pct', 40, [], [], [], []],
+                    ['proj_b', [], [], [], [], 'assembly_gc_pct', 50, [], [], [], []],
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result.errors == [
+                "rule 1 (sylph_expected_pct) can't be for a species, because it's used to check which one it is",
+                "rule 2 (kraken2_expected_pct) can only have a fail_below: the least that's needed for the species check",
+                "rule 3 (assembly_n50_bp) would never warn: its warn_below is lower than its fail_below",
+                "rule 4 (assembly_n_contigs) would never warn: its warn_above is higher than its fail_above",
+                "rules 5 and 6 are for the same metric (assembly_gc_pct) and samples",
+            ]
+            assert function.result.warnings == ["--qc_rules has rules for project(s) with no samples in this samplesheet: proj_b"]
+        }
+    }
+}

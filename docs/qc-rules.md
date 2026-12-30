@@ -2,7 +2,7 @@
 
 Every rule that the pipeline uses to judge a sample, and where to change it. There are two results for each sample: the [species check](#species-check) and [assembly QC](#assembly-qc).
 
-This page describes the default settings. All of the cutoffs can be changed: see [Using your own cutoffs](#using-your-own-cutoffs).
+This page describes the default settings. The cutoffs that are the same for every species are in [`assets/qc_rules.csv`](../assets/qc_rules.csv). All of the cutoffs can be changed, for all samples or for one project: see [Using your own cutoffs](#using-your-own-cutoffs).
 
 ## Species check
 
@@ -18,16 +18,14 @@ One tool decides for each sample. By default it depends on the sample type:
 
 `--project_species_id_methods` changes it for a project. The same rules apply whichever tool it is:
 
-| Rule                                                                                                            | Default | Change it with                                           |
-| --------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------- |
-| **match:** at least this percentage of the reads that the tool _identified_ are in the expected taxa            | 70%     | `--sylph_min_expected_pct`, `--kraken2_min_expected_pct` |
-| **mixed:** fewer are, but the most abundant species is an expected one                                          |         |                                                          |
-| **mismatch:** fewer are, and the most abundant species isn't an expected one                                    |         |                                                          |
-| **low_classified:** kraken2 identified less than this percentage of _all_ reads, so it can't say (kraken2 only) | 50%     | `--kraken2_min_classified_pct`                           |
+| Rule                                                                                                            | Default | Metric in the QC rules                       |
+| --------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------- |
+| **match:** at least this percentage of the reads that the tool _identified_ are in the expected taxa            | 70%     | `sylph_expected_pct`, `kraken2_expected_pct` |
+| **mixed:** fewer are, but the most abundant species is an expected one                                          |         |                                              |
+| **mismatch:** fewer are, and the most abundant species isn't an expected one                                    |         |                                              |
+| **low_classified:** kraken2 identified less than this percentage of _all_ reads, so it can't say (kraken2 only) | 50%     | `kraken2_classified_pct`                     |
 
-**Metagenomic samples** only need to contain an expected taxon. For sylph, any hit is enough. For kraken2, it needs at least 1% of the identified reads (`--kraken2_min_metagenomic_pct`).
-
-These cutoffs apply to the whole run. A project can't have its own.
+**Metagenomic samples** only need to contain an expected taxon. For sylph, any hit is enough. For kraken2, it needs at least 1% of the identified reads.
 
 The other verdicts mean that there was nothing to judge: `not_checked`, `no_hit` and `unresolved`. See [Usage](usage.md#the-kraken2-verdict) for the details, including when Bracken's estimates are used.
 
@@ -93,17 +91,18 @@ The results record the cutoffs, so they can be explained later:
 
 - `sample_summary.csv` has the species check's, in the columns that contain `_min_`.
 - `summary/stage_tables/speccheck_checks.tsv` has every assembly QC check, with its value, cutoffs, source and result.
-- `by_project/<project>/speccheck/speccheck_criteria.csv` has all of the criteria for a project that has its own.
 
 ## Using your own cutoffs
 
-| To change                    | Use                                                                                             |
-| ---------------------------- | ----------------------------------------------------------------------------------------------- |
-| The species check            | The parameters above, in your `-params-file`                                                    |
-| Assembly QC, for one project | `--project_speccheck_overrides`                                                                 |
-| Assembly QC, for everything  | `--speccheck_criteria`, with a complete criteria file of your own                               |
-| A depth requirement          | Either of those, with rows for `DepthParser.short` (Illumina) and `DepthParser.long` (Nanopore) |
+Put them in a file for `--qc_rules`. Each row is for one measurement, and for all samples or only for a project, a species, a sample type, a platform or controls. For example, with made-up numbers:
 
-[speccheck criteria](usage.md#speccheck-criteria) describes the format of these files. Give each row a `source`, to say who decided on the cutoff or where it's from. It's recorded with the result.
+```csv
+project_id,species,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source
+,,,,,sylph_expected_pct,,75,,,lab
+tb_genomics,,,,,sylph_expected_pct,,80,,,lab
+tb_genomics,,,,illumina,alignment_mean_depth_x,60,30,,,lab
+```
 
-In a project's overrides, a row for `all` species replaces the cutoffs that species have of their own for that metric. To treat one species differently, add a row for it as well.
+If several rules fit a sample, only the most specific one is used. Anything without a rule of yours keeps its default.
+
+[QC rules](usage.md#qc-rules) in Usage has the details, and lists every measurement that can have a rule.

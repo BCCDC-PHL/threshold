@@ -1,0 +1,11 @@
+project_id,species,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source
+,,,,,sylph_expected_pct,,70,,,threshold
+,,,,,kraken2_expected_pct,,70,,,threshold
+,,,,,kraken2_classified_pct,,50,,,threshold
+,,,metagenomic,,sylph_expected_pct,,,,,threshold
+,,,metagenomic,,kraken2_expected_pct,,1,,,threshold
+,,,metagenomic,,kraken2_classified_pct,,,,,threshold
+,,,,,sylph_top_sequence_abundance_pct,85,,,,threshold
+,,,,,fastp_q30_pct,80,70,,,bactscout-a442af6
+,,,,,assembly_busco_complete_pct,98,95,,,speccheck-default
+,,,,,assembly_busco_missing_pct,,,2,5,speccheck-default

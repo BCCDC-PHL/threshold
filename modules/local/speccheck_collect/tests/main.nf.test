@@ -23,9 +23,10 @@ nextflow_process {
                 input[0] = [
                     [ id:'S1', platform:'illumina' ],
                     [file("\${projectDir}/tests/data/speccheck_group/S1.speccheck.csv", checkIfExists: true)],
-                    'Escherichia coli',
-                    file("\${projectDir}/tests/data/speccheck_criteria/base.csv", checkIfExists: true)
+                    'Escherichia coli'
                 ]
+                input[1] = file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
+                input[2] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
                 """
             }
         }

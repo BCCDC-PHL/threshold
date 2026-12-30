@@ -1,35 +1,28 @@
 nextflow_workflow {
 
-    name "SPECCHECK: per-project criteria routing"
+    name "SPECCHECK: samples, and the table of all of the checks"
     script "../subworkflows/local/speccheck.nf"
     workflow "SPECCHECK"
     tag "subworkflows"
 
-    // Stubbed: SPECCHECK_COLLECT's stub records the name of the criteria file
-    // it was given. proj_a is listed in --project_speccheck_overrides, so its
-    // samples get proj_a's merged criteria; proj_b is not listed and N1 has no
-    // project, so they get the default.
+    // Stubbed: only checks that every sample gets here, whatever its project.
+    // modules/local/speccheck_collect/tests checks which cutoffs are used.
 
-    test("samples get their project's criteria, or the default") {
+    test("samples with and without a project") {
 
         options "-stub"
 
-        // relative paths in the CSV resolve from the launch directory, which
-        // differs under nf-test, so write it with an absolute path
-        def overrides = File.createTempFile('project_speccheck_overrides', '.csv')
-        overrides.text = "project_id,overrides\nproj_a,${projectDir}/tests/data/speccheck_criteria/project_a_overrides.csv\n"
-
         when {
             params {
-                project_speccheck_overrides = overrides.absolutePath
+                qc_rules = "${projectDir}/tests/data/qc_rules.csv"
             }
             workflow {
                 """
                 def quast = file("\${projectDir}/tests/data/speccheck_routing/quast.tsv")
                 def metas = [
-                    [id: 'A1', platform: 'illumina', project_id: 'proj_a'],
-                    [id: 'A2', platform: 'illumina', project_id: 'proj_a'],
-                    [id: 'B1', platform: 'illumina', project_id: 'proj_b'],
+                    [id: 'A1', platform: 'illumina', project_id: 'project_a'],
+                    [id: 'A2', platform: 'illumina', project_id: 'project_a'],
+                    [id: 'B1', platform: 'illumina', project_id: 'project_b'],
                     [id: 'N1', platform: 'illumina'],
                 ]
                 input[0] = channel.fromList(metas.collect { m -> tuple(m, file("\${projectDir}/tests/data/speccheck_routing/\${m.id}.species_check.tsv")) })
@@ -46,13 +39,7 @@ nextflow_workflow {
 
         then {
             assert workflow.success
-            def used = workflow.out.results.collectEntries { meta, csv -> [(meta.id): file(csv.toString()).readLines()[1].split(',')[2]] }
-            assert used == [
-                A1: 'proj_a.speccheck_criteria.csv',
-                A2: 'proj_a.speccheck_criteria.csv',
-                B1: 'speccheck_criteria.csv',
-                N1: 'speccheck_criteria.csv',
-            ]
+            assert workflow.out.results.collect { meta, _csv -> meta.id }.sort() == ['A1', 'A2', 'B1', 'N1']
             // The checks of all samples, in one table with one header
             def checks = path("${outputDir}/summary/stage_tables/speccheck_checks.tsv").readLines().collect { line -> line.split('\t')[0] }
             assert checks == ['sample', 'A1', 'A2', 'B1', 'N1']

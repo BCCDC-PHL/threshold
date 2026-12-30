@@ -1,6 +1,9 @@
 species,assembly_type,software,field,operator,value,severity,source,special_field
-all,all,Sylph,top_sequence_abundance_percent,>=,85,warn,threshold,
 all,all,Checkm,# contigs,drop,,,,
 all,all,Checkm,N50 (scaffolds),drop,,,,
 all,all,Checkm,Genome size (bp),drop,,,,
 all,all,Checkm,GC,drop,,,,
+all,all,Sylph,top_sequence_abundance_percent,drop,,,,
+all,all,Fastp,after_filtering_q30_rate,drop,,,,
+all,all,Busco,Complete,drop,,,,
+all,all,Busco,Missing,drop,,,,

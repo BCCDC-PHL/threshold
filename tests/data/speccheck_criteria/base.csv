@@ -1,5 +1,0 @@
-species,assembly_type,software,field,operator,value,severity,source,special_field
-all,all,Sylph,top_sequence_abundance_percent,>=,85,warn,threshold,
-all,all,Sylph,top_sequence_abundance_percent,>=,70,fail,threshold,
-all,all,Quast,N50,>=,2000,fail,speccheck-default,
-Escherichia coli,all,Sylph,number_of_genomes,=,1,fail,qualibact-v1.0,

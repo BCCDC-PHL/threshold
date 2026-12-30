@@ -1,0 +1,82 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/BCCDC-PHL/threshold/main/assets/schema_qc_rules.json",
+    "title": "BCCDC-PHL/threshold pipeline - params.qc_rules schema",
+    "description": "QC cutoffs, and which samples they are for. An empty column means any. They take precedence over the defaults in assets/qc_rules.csv.",
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "project_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.-]+$",
+                "errorMessage": "project_id may only contain letters, numbers, underscores, hyphens and dots (as in the samplesheet)"
+            },
+            "species": {
+                "type": "string",
+                "description": "NCBI species name"
+            },
+            "control": {
+                "type": "string",
+                "enum": ["positive", "negative"],
+                "errorMessage": "control has to be positive, negative or empty"
+            },
+            "sample_type": {
+                "type": "string",
+                "enum": ["isolate", "metagenomic", "amplicon_16s", "amplicon_tiling", "amplicon_targeted", "unknown"],
+                "errorMessage": "sample_type has to be one of the samplesheet's sample types, or empty"
+            },
+            "platform": {
+                "type": "string",
+                "enum": ["illumina", "nanopore"],
+                "errorMessage": "platform has to be illumina, nanopore or empty"
+            },
+            "metric": {
+                "type": "string",
+                "enum": [
+                    "sylph_expected_pct",
+                    "kraken2_expected_pct",
+                    "kraken2_classified_pct",
+                    "sylph_top_sequence_abundance_pct",
+                    "sylph_n_hits",
+                    "fastp_q30_pct",
+                    "assembly_total_length_bp",
+                    "assembly_n_contigs",
+                    "assembly_n50_bp",
+                    "assembly_gc_pct",
+                    "assembly_ns_per_100kbp",
+                    "assembly_checkm2_completeness_pct",
+                    "assembly_checkm2_contamination_pct",
+                    "assembly_checkm2_coding_sequences",
+                    "assembly_busco_complete_pct",
+                    "assembly_busco_duplicated_pct",
+                    "assembly_busco_missing_pct",
+                    "alignment_mean_depth_x"
+                ],
+                "errorMessage": "there can't be a rule for this metric: see docs/usage.md for the ones that there can be"
+            },
+            "warn_below": {
+                "type": "number",
+                "description": "WARN if the measurement is lower"
+            },
+            "fail_below": {
+                "type": "number",
+                "description": "FAIL if it is lower. For the species check, the least that is needed."
+            },
+            "warn_above": {
+                "type": "number",
+                "description": "WARN if it is higher"
+            },
+            "fail_above": {
+                "type": "number",
+                "description": "FAIL if it is higher"
+            },
+            "source": {
+                "type": "string",
+                "description": "Who decided on the cutoffs, or where they are from"
+            }
+        },
+        "required": ["metric"],
+        "additionalProperties": false
+    }
+}

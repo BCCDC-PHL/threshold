@@ -16,7 +16,7 @@ include { projectDbProblems         } from '../project_dbs'
 include { dbsWithoutBracken         } from '../project_dbs'
 include { speciesIdMethodProblems   } from '../species_id_method'
 include { projectRefProblems        } from '../project_refs'
-include { projectCriteriaProblems   } from '../project_criteria'
+include { qcRulesProblems           } from '../qc_rules'
 include { failedTasks               } from '../failed_tasks'
 include { failedTasksTsv            } from '../failed_tasks'
 include { parseTrace                } from '../failed_tasks'
@@ -153,14 +153,20 @@ workflow PIPELINE_INITIALISATION {
         }
     }
 
-    // --project_speccheck_overrides: one overrides file per project, which
-    // must exist and have the criteria file's columns.
-    if (params.project_speccheck_overrides) {
-        def criteria_rows = samplesheetToList(params.project_speccheck_overrides, "${projectDir}/assets/schema_project_speccheck_overrides.json")
-        def criteria_checks = projectCriteriaProblems(samplesheet_rows.collect { row -> row[0] }, criteria_rows)
-        criteria_checks.warnings.each { warning -> log.warn(warning) }
-        if (criteria_checks.errors) {
-            error("Problem with --project_speccheck_overrides:\n  - " + criteria_checks.errors.join("\n  - "))
+    // --qc_rules: the cutoffs for the species check and assembly QC. The parameters
+    // that it replaced would be ignored, so stop rather than use other cutoffs.
+    def replaced = [
+        'sylph_min_expected_pct', 'kraken2_min_expected_pct', 'kraken2_min_classified_pct', 'kraken2_min_metagenomic_pct',
+        'project_speccheck_overrides', 'speccheck_criteria',
+    ].findAll { name -> params.containsKey(name) }
+    if (replaced) {
+        error("QC cutoffs are now set with --qc_rules, instead of: ${replaced.collect { name -> "--${name}" }.join(', ')}. See docs/usage.md#qc-rules.")
+    }
+    if (params.qc_rules) {
+        def rule_checks = qcRulesProblems(samplesheet_rows.collect { row -> row[0] }, samplesheetToList(params.qc_rules, "${projectDir}/assets/schema_qc_rules.json"))
+        rule_checks.warnings.each { warning -> log.warn(warning) }
+        if (rule_checks.errors) {
+            error("Problem with --qc_rules:\n  - " + rule_checks.errors.join("\n  - "))
         }
     }
 

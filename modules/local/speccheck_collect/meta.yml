@@ -23,10 +23,14 @@ input:
     - organism:
         type: string
         description: Species name (NCBI), used to select criteria rows and passed as metadata so the QualiBact compatibility check uses the right scheme
-    - criteria:
-        type: file
-        description: This sample's criteria CSV - the pipeline's default, or the default with the sample's project's overrides applied (see speccheck_criteria)
-        pattern: "*.csv"
+  - criteria:
+      type: file
+      description: The published criteria for each species (assets/speccheck_criteria.csv)
+      pattern: "*.csv"
+  - qc_rules:
+      type: file
+      description: QC rules files, the ones that take precedence last (assets/qc_rules.csv, and the user's own). They replace the published criteria for the same metrics.
+      pattern: "*.csv"
 
 output:
   - result:
