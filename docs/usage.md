@@ -581,8 +581,9 @@ enterics,/path/to/enterics_overrides.csv
 Each overrides file has the criteria file's columns and the same semantics as
 `assets/speccheck_criteria_overrides.csv` (replace by
 `species, assembly_type, software, field`; `drop` removes), applied on top of
-the default criteria, or of `--speccheck_criteria`. For example, a project that
-needs 30x for short reads and 20x for long reads, whatever the species:
+the default criteria, or of `--speccheck_criteria`. For example (with
+made-up numbers), a project that needs 30x for short reads and 20x for long
+reads, whatever the species:
 
 ```csv title="tb_overrides.csv"
 species,assembly_type,software,field,operator,value,severity,source,special_field

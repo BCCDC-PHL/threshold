@@ -12,3 +12,5 @@ The BCCDC-PHL/threshold documentation is split into the following pages:
   - An overview of the test datasets, how they are generated, the testing strategy, and how to run the tests.
 - [Building the viral sylph database](viral-sylph-db.md)
   - How the viral species-ID database is built, validated, recorded and updated.
+- [QC rules](qc-rules.md)
+  - Every rule used to judge a sample, the default cutoffs, and how to use your own.
