@@ -41,7 +41,7 @@ It's only done for isolates that have an assembly, and whose species is a `match
 
 | Check          | Measured by | Warns     | Fails     | Notes                                                                             |
 | -------------- | ----------- | --------- | --------- | --------------------------------------------------------------------------------- |
-| Species Reads  | sylph       | under 85% | under 70% | The most abundant species' percentage of _all_ reads, including unidentified ones |
+| Species Reads  | sylph       | under 85% | never     | The most abundant species' percentage of _all_ reads, including unidentified ones |
 | Q30            | fastp       | under 80% | under 70% | Illumina only, after trimming and removing host reads                             |
 | BUSCO Complete | BUSCO       | under 98% | under 95% | Only with `--busco_db`                                                            |
 | BUSCO Missing  | BUSCO       | over 2%   | over 5%   | Only with `--busco_db`                                                            |
@@ -50,39 +50,42 @@ It's only done for isolates that have an assembly, and whose species is a `match
 
 There are cutoffs for 317 species. They're in [`assets/speccheck_criteria.csv`](../assets/speccheck_criteria.csv), and its `source` column says where each one is from. Most are from [QualiBact](https://qualibact.org).
 
-| Check            | Measured by    | Notes                                                       |
-| ---------------- | -------------- | ----------------------------------------------------------- |
-| Species          | sylph          | The most abundant species is the one whose cutoffs are used |
-| Genomes Found    | sylph          | Exactly 1, for all of these species                         |
-| Genome Size      | QUAST, CheckM2 | Too small or too large                                      |
-| GC               | QUAST, CheckM2 | Too low or too high                                         |
-| Contigs          | QUAST, CheckM2 | Illumina only                                               |
-| N50              | QUAST, CheckM2 | Illumina only                                               |
-| Completeness     | CheckM2        |                                                             |
-| Contamination    | CheckM2        |                                                             |
-| Coding Sequences | CheckM2        | Too few or too many                                         |
-| Ns per 100 kbp   | QUAST          | 77 species                                                  |
+| Check            | Measured by | Notes                                                       |
+| ---------------- | ----------- | ----------------------------------------------------------- |
+| Species          | sylph       | The most abundant species is the one whose cutoffs are used |
+| Genomes Found    | sylph       | Exactly 1, for all of these species                         |
+| Genome Size      | QUAST       | Too small or too large                                      |
+| GC               | QUAST       | Too low or too high                                         |
+| Contigs          | QUAST       | Illumina only                                               |
+| N50              | QUAST       | Illumina only: see below for Nanopore                       |
+| Completeness     | CheckM2     |                                                             |
+| Contamination    | CheckM2     |                                                             |
+| Coding Sequences | CheckM2     | Too few or too many                                         |
+| Ns per 100 kbp   | QUAST       | 77 species                                                  |
 
-CheckM2's checks need `--checkm2_db`. Where both QUAST and CheckM2 measure something, their cutoffs are the same.
+CheckM2's checks need `--checkm2_db`. It measures the genome size, GC, contigs and N50 as well, but only QUAST's are checked.
+
+The cutoffs for contigs and N50 are for short reads. For Nanopore, contigs aren't checked, and N50 fails under 2,000 bp, whatever the species.
 
 A species that isn't in the file gets the checks in the first table, and very loose limits that catch an assembly that has clearly gone wrong: its N50, genome size and, for Illumina, the number of contigs. So a PASS means much less for those.
 
 ### What isn't checked
 
 - **Depth of coverage.** It's measured, but there's no default cutoff, because what's needed depends on the project.
-- **Contigs and N50 of Nanopore assemblies**, for the species that have cutoffs. The published cutoffs are for short reads.
+- **The number of contigs in Nanopore assemblies.** The published cutoffs are for short reads.
 - **Anything that wasn't measured**, because its database wasn't given or its step failed. The check is left out, and doesn't count against the sample.
 
-## Overlapping rules
+## Species check or Species Reads?
 
-Two rules look at the share of reads from the right species, in different ways:
+Both look at the share of reads from the right species, for different reasons:
 
-|                    | Species check                  | Species Reads, in assembly QC      |
-| ------------------ | ------------------------------ | ---------------------------------- |
-| Which reads count  | Those in any expected taxon    | Those in the most abundant species |
-| As a percentage of | The reads that were identified | All reads                          |
+|                    | Species check                            | Species Reads, in assembly QC                               |
+| ------------------ | ---------------------------------------- | ----------------------------------------------------------- |
+| Tells you          | Whether it's the right species, or mixed | Whether many reads are from something else, or unidentified |
+| Which reads count  | Those in any expected taxon              | Those in the most abundant species                          |
+| As a percentage of | The reads that were identified           | All reads                                                   |
 
-So a sample can be a match and still fail assembly QC. For example, 66% of its reads are the expected species, 4% are another one, and 30% weren't identified. 66 of the 70% that were identified is 94%, which is a match, but 66% of all reads is a FAIL.
+So a sample can be a match and still get a warning in assembly QC. For example, 66% of its reads are the expected species, 4% are another one, and 30% weren't identified. 66 of the 70% that were identified is 94%, which is a match, but only 66% of all reads are that species.
 
 ## Which rules were used
 
@@ -103,4 +106,4 @@ The results record the cutoffs, so they can be explained later:
 
 [speccheck criteria](usage.md#speccheck-criteria) describes the format of these files. Give each row a `source`, to say who decided on the cutoff or where it's from. It's recorded with the result.
 
-A row for `all` species is only used for species that have no cutoffs of their own for that metric. For example, an N50 cutoff for `all` does nothing for _Escherichia coli_, which has its own: add a row for `Escherichia coli` instead.
+In a project's overrides, a row for `all` species replaces the cutoffs that species have of their own for that metric. To treat one species differently, add a row for it as well.

@@ -534,9 +534,12 @@ python3 bin/build_speccheck_criteria.py --check     # exit 1 if it is stale
 ```
 
 The overrides file has the same columns as a criteria file. An override row
-replaces **every** bundled row with the same
-`species, assembly_type, software, field` (all of that metric's thresholds, so
-no stale `warn` row survives) and is then added. Operator `drop` removes the
+replaces **every** bundled row for the same metric (`software, field`) that it
+covers, so no stale `warn` row survives, and is then added. A row for one
+species covers that species. A row for `all` covers every species, including
+those with thresholds of their own, except any that the overrides have their own
+row for. Likewise, `short` and `long` cover that assembly type, and `all` covers
+both. Operator `drop` removes the
 bundled rows and adds nothing, which switches that criterion off; a `drop` that
 matches nothing is an error. A row that matches nothing bundled is simply added.
 Rows with no `source` are labelled `threshold`, so a result can be told from
@@ -550,7 +553,15 @@ under 99% of reads (`top_sequence_abundance_percent >= 99`). The pipeline runs
 sylph with `--estimate-unknown`, so that value is a share of **all** reads and a
 clean isolate with some unclassified reads (adapters, plasmids missing from the
 database) falls under it. The overrides therefore replace it with a warning at
-85% and a failure at 70%.
+85%. It isn't a failure, because the species check already judges whether a
+sample is the right species or mixed.
+
+**CheckM2.** QUAST measures the number of contigs, N50, genome size and GC as
+well, with the same thresholds, so the overrides drop CheckM2's.
+
+**Nanopore.** Each sample is only given the rows for its own assembly type.
+speccheck would otherwise ignore the limits for `all` species where a species has
+its own, even if those are only for the other type.
 
 **Depth.** The mean depth from the alignment QC reaches speccheck as a
 GHRU-style depth table (`Depth.Depth` and `Depth.Read_type` in
@@ -579,8 +590,8 @@ enterics,/path/to/enterics_overrides.csv
 ```
 
 Each overrides file has the criteria file's columns and the same semantics as
-`assets/speccheck_criteria_overrides.csv` (replace by
-`species, assembly_type, software, field`; `drop` removes), applied on top of
+`assets/speccheck_criteria_overrides.csv` (replace what
+they cover; `drop` removes), applied on top of
 the default criteria, or of `--speccheck_criteria`. For example (with
 made-up numbers), a project that needs 30x for short reads and 20x for long
 reads, whatever the species:
