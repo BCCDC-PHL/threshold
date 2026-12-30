@@ -11,7 +11,9 @@ run's output directory.
   covid-19_production,amplicon_tiling
   some_other_project,skip
 `skip` leaves a project's samples out. Every project on the run must be listed,
-unless --default-sample-type gives the type to use for the others.
+unless --default-sample-type gives the type to use for the others. With `unknown`,
+nothing is assumed about them. Characters that the pipeline doesn't accept in a
+project ID are replaced with '-'.
 
 --project-translations replaces old project IDs (one row per old ID; any other
 columns are ignored). --sample-types is then looked up by the translated ID:
@@ -210,6 +212,16 @@ def nanopore_samples(run_dir, samplesheet):
 # ---------------------------------------------------------------- the pipeline's samplesheet
 
 
+def clean_project(project):
+    """The project ID as the pipeline accepts it: it's used as a directory name. People can type anything on a run's
+    sample sheet, so other characters become '-'. If nothing is left, there's no project."""
+    project = project.strip()
+    cleaned = re.sub(r"[^\w.-]+", "-", project, flags=re.ASCII)
+    if cleaned != project:
+        cleaned = cleaned.strip("-")
+    return cleaned if re.match(r"[^.]", cleaned) else cleaned.lstrip(".-")  # not a hidden directory, or a parent one
+
+
 def load_sample_types(path):
     types = {}
     with open(path, encoding="utf-8-sig", newline="") as fh:
@@ -217,7 +229,7 @@ def load_sample_types(path):
         if not {"project_id", "sample_type"} <= set(reader.fieldnames or []):
             fail(f"{path}: needs project_id and sample_type columns")
         for row in reader:
-            project, kind = (row["project_id"] or "").strip(), (row["sample_type"] or "").strip()
+            project, kind = clean_project(row["project_id"] or ""), (row["sample_type"] or "").strip()
             if not project and not kind:
                 continue
             if kind not in SAMPLE_TYPES + (SKIP,):
@@ -252,6 +264,7 @@ def load_control_patterns(path):
             if None in row:
                 fail(f"{where}: too many columns. If the pattern has a comma, put double quotes around it")
             project, pattern, control, taxid = ((row.get(column) or "").strip() for column in ("project_id", "pattern", "control", "expected_taxid"))
+            project = clean_project(project)
             if not (project or pattern or control or taxid):
                 continue
             if not pattern:
@@ -295,7 +308,7 @@ def distinct_names(samples):
     shared = sorted(name for name, found in projects.items() if len(found) > 1)
     if shared:
         warn(f"in several projects, so named <sample>_<project>: {', '.join(shared)}")
-    return [s._replace(name=f"{s.name}_{s.project}") if s.name in shared else s for s in samples]
+    return [s._replace(name=f"{s.name}_{s.project}") if s.name in shared and s.project else s for s in samples]
 
 
 def merge_repeats(samples):
@@ -347,6 +360,12 @@ def main():
         print(f"project {project} -> {translations[project]}: {n} sample(s)", file=sys.stderr)
     samples = [s._replace(project=translations.get(s.project, s.project)) for s in samples]
 
+    for project in sorted({s.project for s in samples}):
+        if clean_project(project) != project:
+            change = f"changed to '{clean_project(project)}'" if clean_project(project) else "left out"
+            warn(f"project '{project}' is {change}: project IDs may only contain letters, numbers, _, - and .")
+    samples = [s._replace(project=clean_project(s.project)) for s in samples]
+
     unlisted = collections.Counter(s.project for s in samples if s.project not in types)
     if unlisted and args.default_sample_type:
         names = ", ".join(f"{project or '(no project)'} ({n})" for project, n in sorted(unlisted.items()))
@@ -367,9 +386,6 @@ def main():
     for s in samples:
         if re.search(r"\s", s.name) or "/" in s.name or not s.name:
             problems.append(f"sample name '{s.name}' may not be empty or contain spaces or slashes")
-    for project in sorted({s.project for s in samples}):
-        if project and not re.fullmatch(r"[\w.-]+", project, re.ASCII):
-            problems.append(f"project '{project}' may only contain letters, numbers, _, - and .")
     if problems:
         fail("the pipeline won't accept this:\n  " + "\n  ".join(problems))
 
