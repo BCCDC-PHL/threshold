@@ -51,6 +51,9 @@ nextflow_process {
                 no_species_check: 'NA'
             ]
 
+            def control = header.indexOf('control')
+            assert lines.drop(1).findAll { line -> line.split(',')[control] != 'NA' }.collect { line -> line.split(',')[0] } == ['unchecked']
+
             // bin/tally_species_calls.py reads this file by column name: check it
             // against what the summary builder really writes, so a renamed column
             // fails here rather than leaving the tally empty.

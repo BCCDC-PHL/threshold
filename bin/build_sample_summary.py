@@ -96,7 +96,7 @@ STAGE_COLUMNS = {
 }
 
 HEADER = (
-    ["sample", "platform", "sample_type", "samplesheet_expected_taxid", "project_id", "tags"]
+    ["sample", "platform", "sample_type", "samplesheet_expected_taxid", "project_id", "tags", "control"]
     + STAGE_COLUMNS["dehost"]
     + STAGE_COLUMNS["species_check"]
     + ["species_check_concordance"]
@@ -161,7 +161,7 @@ def load_speccheck(path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--samples", required=True, help="sample, platform, sample_type, samplesheet_expected_taxid, project_id, tags - the anchor row list")
+    ap.add_argument("--samples", required=True, help="sample, platform, sample_type, samplesheet_expected_taxid, project_id, tags, control - the anchor row list")
     ap.add_argument("--dehost")
     ap.add_argument("--species-check")
     ap.add_argument("--assembly")
@@ -197,6 +197,7 @@ def main():
             "samplesheet_expected_taxid": row["samplesheet_expected_taxid"],
             "project_id": row.get("project_id", NA),
             "tags": row.get("tags", NA),
+            "control": row.get("control", NA),
             "species_check_concordance": concordance(sc.get("sylph_verdict", NA), sc.get("kraken2_verdict", NA)),
             "speccheck_overall_qc": sc_qc.get("overall_qc") or NA,
             "speccheck_reasons": sc_qc.get("reason_summary") or NA,

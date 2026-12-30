@@ -47,12 +47,12 @@ workflow READ_QC_AND_DEHOSTING {
     // of which optional stages ran later.
     //
     def ch_sample_manifest = ch_reads
-        .map { meta, _reads -> "${meta.id}\t${meta.platform}\t${meta.sample_type}\t${meta.expected_taxid ?: 'NA'}\t${meta.project_id ?: 'NA'}\t${meta.tags ?: 'NA'}" }
+        .map { meta, _reads -> "${meta.id}\t${meta.platform}\t${meta.sample_type}\t${meta.expected_taxid ?: 'NA'}\t${meta.project_id ?: 'NA'}\t${meta.tags ?: 'NA'}\t${meta.control ?: 'NA'}" }
         .collectFile(
             name: 'sample_manifest.tsv',
             storeDir: "${outdir}/run_info/pipeline_info",
             sort: true,
-            seed: "sample\tplatform\tsample_type\tsamplesheet_expected_taxid\tproject_id\ttags\n",
+            seed: "sample\tplatform\tsample_type\tsamplesheet_expected_taxid\tproject_id\ttags\tcontrol\n",
             newLine: true
         )
 

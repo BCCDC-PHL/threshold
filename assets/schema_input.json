@@ -63,6 +63,12 @@
                 "errorMessage": "tags must be separated by colons and only contain letters, numbers, underscores and hyphens (e.g. rerun:validation)",
                 "meta": ["tags"]
             },
+            "control": {
+                "type": "string",
+                "enum": ["positive", "negative"],
+                "errorMessage": "control must be positive or negative, or empty for a sample that isn't a control",
+                "meta": ["control"]
+            },
             "publish_dehosted_reads": {
                 "type": "boolean",
                 "errorMessage": "publish_dehosted_reads must be true or false",

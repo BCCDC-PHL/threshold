@@ -173,6 +173,7 @@ the ones that belong to the summary alone.
 | `sample_type`                | From the samplesheet: `isolate`, `metagenomic`, `amplicon_16s`, `amplicon_tiling`, `amplicon_targeted` or `unknown`.                                                                                                                               |
 | `samplesheet_expected_taxid` | The `expected_taxid` the samplesheet gave this sample, or `NA`. Only that: a sample expected to match its project's taxids has `NA` here, and the taxids actually used are in `expected_taxids`.                                                   |
 | `project_id`, `tags`         | From the samplesheet, or `NA`. `tags` is colon-separated.                                                                                                                                                                                          |
+| `control`                    | From the samplesheet: `positive` or `negative` for a control, else `NA`.                                                                                                                                                                           |
 | `species_check_concordance`  | How the sylph and kraken2 verdicts relate: `agree_match`, `agree_mixed`, `agree_mismatch`, `disagree`, `sylph_only`, `kraken2_only`, `no_call`, or `NA` when one of the tools did not run. For finding samples where the two classifiers disagree. |
 | `speccheck_overall_qc`       | speccheck's overall result for the sample: `PASS`, `WARN` or `FAIL`.                                                                                                                                                                               |
 | `speccheck_reasons`          | Why a sample did not pass, in speccheck's words.                                                                                                                                                                                                   |
@@ -187,7 +188,7 @@ Then, in this order: the key columns of [dehosting](#dehosting-dehost_summarytsv
 
 `run_info/pipeline_info/sample_manifest.tsv`: the samples as the pipeline read
 them. `sample`, `platform`, `sample_type`, `samplesheet_expected_taxid`,
-`project_id` and `tags`, as in the summary above.
+`project_id`, `tags` and `control`, as in the summary above.
 
 ### Dehosting: `dehost_summary.tsv`
 
