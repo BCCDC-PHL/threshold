@@ -53,8 +53,8 @@
             },
             "project_id": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9_.-]+$",
-                "errorMessage": "project_id may only contain letters, numbers, underscores, hyphens and dots (it's used as a directory name)",
+                "pattern": "^(?!\\.)[A-Za-z0-9_.-]+$",
+                "errorMessage": "project_id may only contain letters, numbers, underscores, hyphens and dots, and can't start with a dot (it's used as a directory name)",
                 "meta": ["project_id"]
             },
             "tags": {

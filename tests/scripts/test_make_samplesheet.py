@@ -99,6 +99,16 @@ class Illumina(RunDirectory):
         self.assertEqual(found, {"A1": ("new_project", "unknown"), "B1": ("", "unknown"), "C1": ("cpo_production", "isolate")}, result.stderr)
         self.assertIn("treated as unknown: (no project) (1), new_project (1)", result.stderr)
 
+    def test_project_ids_with_other_characters(self):
+        samples = [("A1", "my project"), ("B1", "../x"), ("C1", "cpo production"), ("D1", "50% / \u00e9"), ("E1", "..")]
+        self.illumina(f"{NEXTSEQ}/Analysis/1", "Data/SampleSheet.csv", "Data/fastq", samples, [f"{s}_S1_R1" for s, _ in samples])
+        # The sample types file can have either ID
+        result, rows = self.make(NEXTSEQ, "--default-sample-type", "unknown", types="my project,isolate\ncpo-production,metagenomic\n")
+        self.assertEqual({r["sample"]: (r["project_id"], r["sample_type"]) for r in rows}, {
+            "A1": ("my-project", "isolate"), "B1": ("x", "unknown"), "C1": ("cpo-production", "metagenomic"), "D1": ("50", "unknown"), "E1": ("", "unknown"),
+        }, result.stderr)  # fmt: skip
+        self.assertIn("warning: project 'my project' is changed to 'my-project'", result.stderr)
+
     def test_project_translations(self):
         samples = [("A1", "1234"), ("B1", "flu_production"), ("C1", "99")]
         self.illumina(f"{NEXTSEQ}/Analysis/1", "Data/SampleSheet.csv", "Data/fastq", samples, ["A1_S1_R1", "B1_S2_R1", "C1_S3_R1"])
@@ -161,6 +171,13 @@ class Nanopore(RunDirectory):
         self.write(f"{GRIDION}/fastq_pass/barcode01/a_0.fastq.gz")
         self.assertIn("(no project)", self.make(GRIDION)[0].stderr)
         self.assertEqual(self.make(GRIDION, types=",isolate\n")[1][0]["project_id"], "")
+
+    def test_the_same_name_with_and_without_a_project(self):
+        self.sheet(["barcode01,NTC,test_sample", "barcode02,NTC_cpo_production,test_sample"])
+        for barcode in ("barcode01", "barcode02"):
+            self.write(f"{GRIDION}/fastq_pass/{barcode}/a_0.fastq.gz")
+        rows = self.make(GRIDION, "--default-sample-type", "unknown")[1]
+        self.assertEqual([(r["sample"], r["sample_type"]) for r in rows], [("NTC", "unknown"), ("NTC_cpo_production", "isolate")])
 
 
 class Controls(RunDirectory):

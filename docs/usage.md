@@ -80,13 +80,14 @@ covid-19_production,amplicon_tiling
 some_other_project,skip
 ```
 
-- Every project on the run must be in the table. If any aren't, nothing is written and they are listed. With `--default-sample-type unknown`, their samples (and samples with no project) are included as `unknown` instead, with a warning.
+- Every project on the run must be in the table. If any aren't, nothing is written and they are listed. With `--default-sample-type unknown`, their samples (and samples with no project) are included as `unknown` instead, with a warning. The pipeline assumes nothing about what those are: it does the read QC, removes host reads and identifies the species, but doesn't assemble them or expect a species, unless the project has expected taxa.
 - `--project-translations` takes a CSV with `samplesheet_project_id` and `translated_project_id` columns (others are ignored), to replace old project IDs. List the translated IDs in `--sample-types`.
 - Samples and projects come from `Sample_ID` and `ProjectName` in the Illumina SampleSheet's `[Cloud_Data]` section. For nanopore, the sample sheet's `alias` is `<sample>_<project>`, split at the first underscore, so sample names can't contain one.
 - The latest Illumina demultiplexing is used (the highest-numbered `Analysis/<N>`), with its own SampleSheet, not the one at the top of the run directory. Use `--samplesheet` to choose another.
 - Nanopore reads come from `fastq_pass_combined` once `combine_fastq_complete.json` exists, otherwise from `fastq_pass`.
 - Every sample is tagged with the run's directory name (`--no-run-tag` turns this off), and nanopore samples whose `type` is `negative_control` or `positive_control` are tagged with that.
 - A sample name used in several projects, usually a control, becomes `<sample>_<project>`.
+- A project ID can have anything in it on the run's sample sheet. Characters that the pipeline doesn't accept, such as spaces, are replaced with `-`, with a warning: `my project` becomes `my-project`. The other files that list projects have to use the new ID, except `--project-translations`, which replaces the original one.
 - Samples without FASTQ files can't be in the samplesheet: they are listed as a warning, as are FASTQ files that belong to no sample.
 - Columns such as `reference` are not filled in: add them by hand, or set them per project (below). `expected_taxid` is only filled in for positive controls that have one (see below). An existing file is only replaced with `--force`.
 
