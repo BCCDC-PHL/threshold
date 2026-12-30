@@ -21,9 +21,10 @@ nextflow_process {
                 input[0] = [
                     [ id:'S1', platform:'illumina' ],
                     [file("\${data}/poor.quast.tsv", checkIfExists: true), file("\${data}/sylph.tsv", checkIfExists: true), file("\${data}/poor.checkm2_quality_report.tsv", checkIfExists: true), file("\${data}/depth.tsv", checkIfExists: true)],
-                    'Escherichia coli',
-                    file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
+                    'Escherichia coli'
                 ]
+                input[1] = file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
+                input[2] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
                 """
             }
         }
@@ -50,9 +51,10 @@ nextflow_process {
                 input[0] = [
                     [ id:'S1', platform:'nanopore' ],
                     [file("\${data}/poor.quast.tsv", checkIfExists: true), file("\${data}/sylph.tsv", checkIfExists: true)],
-                    'Escherichia coli',
-                    file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
+                    'Escherichia coli'
                 ]
+                input[1] = file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
+                input[2] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
                 """
             }
         }
@@ -61,6 +63,33 @@ nextflow_process {
             assert process.success
             def lines = path(process.out.checks.get(0).get(1)).readLines()
             assert lines.findAll { line -> line.contains('\tN50\t') } == ['S1\tQuast\tN50\t18000\t>=\tNA\t2000\tspeccheck-default\tPASS']
+        }
+    }
+
+    test("a project's own rules replace the published cutoffs, and add a check of the depth") {
+
+        when {
+            process {
+                """
+                def data = "\${projectDir}/tests/data/speccheck_checks"
+                input[0] = [
+                    [ id:'S1', platform:'illumina', sample_type:'isolate', project_id:'project_a' ],
+                    [file("\${data}/poor.quast.tsv", checkIfExists: true), file("\${data}/sylph.tsv", checkIfExists: true), file("\${data}/depth.tsv", checkIfExists: true)],
+                    'Escherichia coli'
+                ]
+                input[1] = file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
+                input[2] = [file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true), file("\${projectDir}/tests/data/qc_rules.csv", checkIfExists: true)]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def lines = path(process.out.checks.get(0).get(1)).readLines()
+            assert lines.findAll { line -> line.contains('\tN50\t') } == ['S1\tQuast\tN50\t18000\t>=\tNA\t15000\ttest\tPASS']
+            def depth = lines.findAll { line -> line.contains('\tDepth\tDepth\t') }
+            assert depth.size() == 1
+            assert depth[0].contains('\t>=\t60\t30\ttest\t')
         }
     }
 }

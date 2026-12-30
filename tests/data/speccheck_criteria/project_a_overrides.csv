@@ -1,5 +1,0 @@
-species,assembly_type,software,field,operator,value,severity,source,special_field
-all,short,DepthParser.short,Depth,>=,30,fail,,
-all,long,DepthParser.long,Depth,>=,20,fail,,
-all,all,Sylph,top_sequence_abundance_percent,>=,50,fail,,
-Escherichia coli,all,Sylph,number_of_genomes,drop,,,,

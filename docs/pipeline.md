@@ -78,14 +78,10 @@ caveats.
    the [QualiBact](https://qualibact.org) thresholds, giving a PASS / WARN /
    FAIL with reasons. Runs only when the species check agrees with the
    samplesheet (or there was no expected taxid). Toggle with `--skip_speccheck`;
-   the criteria are `assets/speccheck_criteria.csv` (speccheck's bundled ones
-   with our overrides applied; see [speccheck criteria](usage.md#speccheck-criteria)),
-   or your own file via `--speccheck_criteria`, with per-project overrides
-   (`--project_speccheck_overrides`, e.g. a depth threshold per read type). The alignment QC's mean depth
-   is included as a depth table, but the default criteria have no depth rows,
-   so depth is only reported until the overrides add
-   `DepthParser.short` / `DepthParser.long` rows (see
-   [usage](usage.md#speccheck-criteria)).
+   the cutoffs are the published ones for the species, except where there's a
+   [QC rule](usage.md#qc-rules) (`assets/qc_rules.csv`, and your own in
+   `--qc_rules`). The alignment QC's mean depth is only reported, unless you add
+   a rule for it.
 9. **Reports** — an all-samples [MultiQC](http://multiqc.info/) report and
    `sample_summary.csv`, plus one of each per project and per tag (optional
    `project_id` / `tags` samplesheet columns; `--multiqc_group_by`) in

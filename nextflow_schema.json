@@ -301,42 +301,6 @@
                     "help_text": "kraken2 leaves reads that several species share at the genus or above; Bracken assigns them to species. It needs k-mer distribution files (database<read length>mers.kmer_distrib) in the kraken2 database directory; the one closest to each sample's mean read length is used. A database without them is reported at startup and gets no Bracken results.",
                     "fa_icon": "fas fa-forward"
                 },
-                "sylph_min_expected_pct": {
-                    "type": "number",
-                    "default": 70,
-                    "minimum": 0,
-                    "maximum": 100,
-                    "description": "sylph species check: minimum % of the reads that sylph identified that must be in the expected taxa for a match.",
-                    "help_text": "Of the reads that sylph assigned to any genome, not of all reads. Below this the verdict is mixed if the most abundant species is an expected one, else mismatch. Not applied to metagenomic samples, where any expected hit is a match.",
-                    "fa_icon": "fas fa-percent"
-                },
-                "kraken2_min_expected_pct": {
-                    "type": "number",
-                    "default": 70,
-                    "minimum": 0,
-                    "maximum": 100,
-                    "description": "kraken2 species check: minimum % of the classified reads that must be in the expected taxa for a match.",
-                    "help_text": "Below this the verdict is mixed if the most abundant species is an expected one, else mismatch. Uses Bracken's estimate where there is one, else kraken2's count. Applies to samples that aren't metagenomic. The expected taxa can be at any rank (e.g. a family); reads in nested expected taxa are counted once.",
-                    "fa_icon": "fas fa-percent"
-                },
-                "kraken2_min_classified_pct": {
-                    "type": "number",
-                    "default": 50,
-                    "minimum": 0,
-                    "maximum": 100,
-                    "description": "kraken2 species check: below this % of all reads classified, no match/mixed/mismatch call is made (verdict low_classified).",
-                    "help_text": "If most reads are unclassified, the classified ones say little about the sample, so the check reports low_classified rather than a match or mismatch. Not applied to metagenomic samples, where much is expected to be unknown.",
-                    "fa_icon": "fas fa-percent"
-                },
-                "kraken2_min_metagenomic_pct": {
-                    "type": "number",
-                    "default": 1,
-                    "minimum": 0,
-                    "maximum": 100,
-                    "description": "kraken2 species check, metagenomic samples: minimum % of the classified reads that must be in the expected taxa.",
-                    "help_text": "For metagenomic samples an expected taxon only needs to be present, not dominant.",
-                    "fa_icon": "fas fa-percent"
-                },
                 "project_expected_taxids": {
                     "type": "string",
                     "format": "file-path",
@@ -422,22 +386,14 @@
                     "description": "Skip species-specific QC thresholds (speccheck, including QualiBact thresholds) for assembled isolates.",
                     "fa_icon": "fas fa-forward"
                 },
-                "project_speccheck_overrides": {
+                "qc_rules": {
                     "type": "string",
                     "format": "file-path",
                     "exists": true,
                     "mimetype": "text/csv",
-                    "schema": "assets/schema_project_speccheck_overrides.json",
-                    "description": "Optional CSV of project_id,overrides: per-project speccheck criteria, layered over the default criteria for that project's samples.",
-                    "help_text": "Each overrides file has the criteria file's columns (species,assembly_type,software,field,operator,value,severity,source,special_field). A row replaces every base row with the same species/assembly_type/software/field; operator `drop` removes them; other rows are added. Typical use: a depth threshold per project, with separate DepthParser.short and DepthParser.long rows. Projects not listed use the default criteria. One row per project; relative paths are resolved from the launch directory.",
-                    "fa_icon": "fas fa-file-csv"
-                },
-                "speccheck_criteria": {
-                    "type": "string",
-                    "format": "file-path",
-                    "exists": true,
-                    "mimetype": "text/csv",
-                    "description": "Optional speccheck criteria CSV, used in place of the pipeline's default (assets/speccheck_criteria.csv: speccheck's bundled QualiBact and generic criteria with assets/speccheck_criteria_overrides.csv applied). It replaces the default entirely.",
+                    "schema": "assets/schema_qc_rules.json",
+                    "description": "Optional CSV of QC cutoffs, for all samples or for some of them (a project, species, sample type, platform or controls).",
+                    "help_text": "For the species check and assembly QC. It has the same columns as the defaults in assets/qc_rules.csv: project_id,species,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source. An empty column means any. For each metric, only the most specific rule that fits a sample is used, and a rule without cutoffs turns the check off. See docs/usage.md.",
                     "fa_icon": "fas fa-file-csv"
                 },
                 "default_genome_size": {

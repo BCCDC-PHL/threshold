@@ -31,6 +31,12 @@ BRACKEN = report(200, (0, 800, "R", 1, "root"), (1, 780, "F", 1762, "Mycobacteri
 RESULT = ("species_id_method", "species_verdict", "species_top_name", "species_top_pct")
 
 
+def default_minimums(sample_type):
+    """The options for the pipeline's default QC rules"""
+    command = [os.path.join(REPO, "bin", "qc_rules.py"), "species-check", "--platform", "illumina", "--sample-type", sample_type, os.path.join(REPO, "assets", "qc_rules.csv")]
+    return subprocess.run([sys.executable, *command], capture_output=True, text=True, check=True).stdout.split()
+
+
 class TestSpeciesIdMethod(unittest.TestCase):
     def check(self, method, sylph=SYLPH_HEADER, kraken2=KRAKEN2, bracken=None, expected="1762", groups=False, columns=RESULT, sample_type="amplicon_targeted", extra_manifest="", options=()):
         with tempfile.TemporaryDirectory() as d:
@@ -40,7 +46,7 @@ class TestSpeciesIdMethod(unittest.TestCase):
                     f.write(text)
                 return path
             command = [sys.executable, SCRIPT, "--sample", "S1", "--platform", "illumina", "--sample-type", sample_type,
-                       "--manifest", write("manifest.csv", MANIFEST + extra_manifest), *options]
+                       "--manifest", write("manifest.csv", MANIFEST + extra_manifest), *default_minimums(sample_type), *options]
             if method:
                 command += ["--species-id-method", method]
             if expected:

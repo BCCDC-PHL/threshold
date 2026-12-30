@@ -11,6 +11,7 @@ process SPECIES_CHECK {
     tuple val(meta), path(profile), path(kraken2_reports, stageAs: 'kraken2/*'), path(bracken_reports, stageAs: 'bracken/*')   // kraken2 and Bracken reports (one per kraken2 database); [] when the sample has none
     path  manifest, stageAs: 'manifest.csv?'   // accession,...,taxid,species_taxid,species_name[,lineage_taxids] - required when there are expected taxa
     path  project_taxids, stageAs: 'project_expected_taxids.csv?'   // optional: project_id,expected_taxid (one-to-many)
+    path  qc_rules, stageAs: 'qc_rules/?/*'                         // the cutoffs: QC rules files, the ones that take precedence last
     path  species_groups, stageAs: 'species_groups.csv?'           // optional: group,taxid,species_name - taxa to pool as one species (E. coli / Shigella)
 
     output:
@@ -33,7 +34,10 @@ process SPECIES_CHECK {
     def dbs_arg      = meta.sylph_dbs ? "--sylph-dbs '${meta.sylph_dbs}'" : ''
     def groups_arg   = species_groups ? "--species-groups ${species_groups}" : ''
     def project_arg  = project_taxids && meta.project_id ? "--project-id '${meta.project_id}' --project-expected-taxids ${project_taxids}" : ''
+    // The cutoffs are assigned first so that the task fails if there is a problem.
     """
+    cutoffs=\$(qc_rules.py species-check --project-id '${meta.project_id ?: ''}' --control '${meta.control ?: ''}' --sample-type '${meta.sample_type ?: ''}' --platform ${meta.platform} ${qc_rules})
+
     check_species.py \\
         --sample ${meta.id} \\
         --platform ${meta.platform} \\
@@ -46,6 +50,7 @@ process SPECIES_CHECK {
         ${dbs_arg} \\
         ${kraken2_args} \\
         ${bracken_args} \\
+        \$cutoffs \\
         ${args} \\
         ${manifest_arg} \\
         ${profile} > ${prefix}.species_check.tsv

@@ -198,16 +198,16 @@ Per report, with the expected taxa from the sample's `expected_taxid` or its pro
 
 E comes from [Bracken](#bracken)'s estimates where it ran on that report, because kraken2's own count for a species leaves out the reads it could only place at the genus or above. kraken2's count is used when there is no Bracken result, or when an expected taxid is below species, where Bracken stops. `bracken_expected_pct` is `NA` in those cases. The share of reads that were classified is always kraken2's.
 
-| verdict          | when                                                                                                                                                    |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `not_checked`    | no expected taxa (the top taxon is still reported)                                                                                                      |
-| `no_hit`         | no reads were classified                                                                                                                                |
-| `low_classified` | fewer than `--kraken2_min_classified_pct` (default 50) of **all** reads were classified, so the classified ones say too little to call any of the below |
-| `match`          | E is at least `--kraken2_min_expected_pct` (default 70) of the **classified** reads                                                                     |
-| `mixed`          | E is less than that, but the most abundant species is an expected one: usually contamination with something else                                        |
-| `mismatch`       | E is less than that, and the most abundant species isn't an expected one                                                                                |
+| verdict          | when                                                                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not_checked`    | no expected taxa (the top taxon is still reported)                                                                                                               |
+| `no_hit`         | no reads were classified                                                                                                                                         |
+| `low_classified` | fewer than the minimum % (`kraken2_classified_pct`, default 50) of **all** reads were classified, so the classified ones say too little to call any of the below |
+| `match`          | E is at least the minimum % (`kraken2_expected_pct`, default 70) of the **classified** reads                                                                     |
+| `mixed`          | E is less than that, but the most abundant species is an expected one: usually contamination with something else                                                 |
+| `mismatch`       | E is less than that, and the most abundant species isn't an expected one                                                                                         |
 
-For `metagenomic` samples a taxon only needs to be present: `match` if E is at least `--kraken2_min_metagenomic_pct` (default 1) of the classified reads, and `low_classified` isn't applied. The columns are in `species_check_summary.tsv` and, abbreviated, in `sample_summary.csv` (`kraken2_*`, `sylph_classified_pct`). The kraken2 reports are published to `kraken2/` and included in the MultiQC reports, including the per-project ones.
+For `metagenomic` samples a taxon only needs to be present: `match` if E is at least 1% of the classified reads, and `low_classified` isn't applied. [QC rules](#qc-rules) can change all of these. The columns are in `species_check_summary.tsv` and, abbreviated, in `sample_summary.csv` (`kraken2_*`, `sylph_classified_pct`). The kraken2 reports are published to `kraken2/` and included in the MultiQC reports, including the per-project ones.
 
 The sylph and kraken2 verdicts are both reported, not combined. One of them is the sample's own verdict: see [which tool decides](#which-tool-decides).
 
@@ -224,7 +224,7 @@ The results are in `by_sample/<id>/species_id/bracken/`, in a section of their o
 
 ### Comparing sylph and kraken2
 
-sylph's verdict follows the same rule as kraken2's: `match` if at least `--sylph_min_expected_pct` (default 70) of the reads that it assigned to any genome are in the expected taxa, else `mixed` if the most abundant species is an expected one, else `mismatch`. It also has `unresolved`, when the top hit isn't in `--species_id_manifest`, and has no equivalent of `low_classified`. For `metagenomic` samples any expected hit is a `match`.
+sylph's verdict follows the same rule as kraken2's: `match` if at least 70% (`sylph_expected_pct` in the [QC rules](#qc-rules)) of the reads that it assigned to any genome are in the expected taxa, else `mixed` if the most abundant species is an expected one, else `mismatch`. It also has `unresolved`, when the top hit isn't in `--species_id_manifest`, and has no equivalent of `low_classified`. For `metagenomic` samples any expected hit is a `match`.
 
 A `mixed` sample is treated like a `match` from there on: its assembly is still checked against the thresholds for its species. Without Bracken (always so for Nanopore), kraken2 can also call a pure sample `mixed`, if many of its reads could only be placed at the genus or above.
 
@@ -538,102 +538,78 @@ The group directories are `by_project`, `by_tag`, `by_sample_type` and `by_platf
 
 `--multiqc_group_by` chooses the samplesheet fields to group by: a comma-separated list of `project_id`, `tags`, `sample_type` and `platform` (default `project_id`). Each of a sample's tags is its own group, so a sample can appear in several. Samples with no value for a field are in no group for it, so samplesheets without `project_id` or `tags` get no `groups/` directory. Set `--multiqc_group_by ''` (or `multiqc_group_by: ""` in a `-params-file`) to turn per-group reports off.
 
-### speccheck criteria
+### QC rules
 
-speccheck judges each sample against a criteria file. The pipeline's default is
-`assets/speccheck_criteria.csv`: speccheck's bundled criteria (QualiBact
-species thresholds, BUSCO, and a generic baseline) with our own rows layered
-over them. Don't edit it by hand. Edit `assets/speccheck_criteria_overrides.csv`
-and regenerate:
+`--qc_rules` sets the cutoffs for the species check and assembly QC. [QC rules](qc-rules.md) explains what each check is for, and has the defaults. For example, with made-up numbers:
+
+```csv title="qc_rules.csv"
+project_id,species,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source
+,,,,,sylph_expected_pct,,75,,,lab
+tb_genomics,,,,,sylph_expected_pct,,80,,,lab
+tb_genomics,,,,illumina,alignment_mean_depth_x,60,30,,,lab
+tb_genomics,,,,nanopore,alignment_mean_depth_x,40,20,,,lab
+enterics,,,,,assembly_n_contigs,,,300,500,lab
+enterics,Salmonella enterica,,,,assembly_n_contigs,,,200,400,lab
+enterics,,,,,assembly_gc_pct,,,,,lab
+```
+
+| Column                                                        | Contents                                                                                              |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `project_id`, `species`, `control`, `sample_type`, `platform` | Which samples the rule is for. Empty means any. `species` is the NCBI name, and only for assembly QC. |
+| `metric`                                                      | What is measured (see below)                                                                          |
+| `warn_below`, `fail_below`, `warn_above`, `fail_above`        | The cutoffs. A value that is exactly on one passes.                                                   |
+| `source`                                                      | Who decided on them, or where they are from. It's recorded with the results of assembly QC.           |
+
+Only `metric` is required. You can leave out columns that you don't use.
+
+**Only one rule is used for each metric:** the most specific one that fits the sample. A rule for its project comes before any that isn't. After that, the order is species, control, sample type, platform. So in the example:
+
+- A `tb_genomics` sample needs 80%, and any other sample 75%.
+- An `enterics` sample can have up to 500 contigs, or 400 if it's _Salmonella enterica_.
+- The rules aren't combined. If a rule only has a `fail_below`, there is no warning, even if a less specific rule has one.
+- A rule without any cutoffs turns the check off, as for the GC of `enterics` samples.
+
+Your rules are added to the defaults in `assets/qc_rules.csv`, and replace the ones for the same samples and metric. The default for metagenomic samples is more specific than a rule for all samples, so it takes a rule with `metagenomic` to change that. A rule also replaces the published cutoffs of every species that it's for, in `assets/speccheck_criteria.csv`.
+
+**For the species check.** These only have a `fail_below`, which is the least that's needed:
+
+| Metric                   | Percentage of                                                  | If it's lower       |
+| ------------------------ | -------------------------------------------------------------- | ------------------- |
+| `sylph_expected_pct`     | The reads that sylph identified, that are in the expected taxa | `mixed`, `mismatch` |
+| `kraken2_expected_pct`   | The same for kraken2, or Bracken where its estimate is used    | `mixed`, `mismatch` |
+| `kraken2_classified_pct` | All reads, that kraken2 identified                             | `low_classified`    |
+
+**For assembly QC**, of isolates:
+
+| Metric                                                                                                           | Measured by                                    |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `sylph_top_sequence_abundance_pct`                                                                               | sylph: the most abundant species, of all reads |
+| `sylph_n_hits`                                                                                                   | sylph: the number of genomes found             |
+| `fastp_q30_pct`                                                                                                  | fastp: Illumina only                           |
+| `assembly_total_length_bp`, `assembly_n_contigs`, `assembly_n50_bp`, `assembly_gc_pct`, `assembly_ns_per_100kbp` | QUAST                                          |
+| `assembly_checkm2_completeness_pct`, `assembly_checkm2_contamination_pct`, `assembly_checkm2_coding_sequences`   | CheckM2: needs `--checkm2_db`                  |
+| `assembly_busco_complete_pct`, `assembly_busco_duplicated_pct`, `assembly_busco_missing_pct`                     | BUSCO: needs `--busco_db`                      |
+| `alignment_mean_depth_x`                                                                                         | The alignment to the sample's reference genome |
+
+There's no default for the depth, so it's only checked if you add a rule.
+
+The file is checked when the run starts. A mistake, such as an unknown metric or two rules for the same samples, stops the run. A project that isn't in the samplesheet is only a warning.
+
+`--qc_rules` replaces `--sylph_min_expected_pct`, `--kraken2_min_expected_pct`, `--kraken2_min_classified_pct`, `--kraken2_min_metagenomic_pct`, `--project_speccheck_overrides` and `--speccheck_criteria`. The run stops if any of those are given.
+
+### Published cutoffs for each species
+
+`assets/speccheck_criteria.csv` has the cutoffs that [speccheck](https://github.com/happykhan/speccheck) comes with (mostly QualiBact's), without the ones that are in `assets/qc_rules.csv` or that check the same thing twice. Don't edit it by hand. `assets/speccheck_criteria_overrides.csv` lists what is left out. After a new version of speccheck, make it again and look at what changed:
 
 ```bash
 pip install speccheck-qc==<version the pipeline runs>   # in a venv
 python3 bin/build_speccheck_criteria.py             # rewrites assets/speccheck_criteria.csv
-python3 bin/build_speccheck_criteria.py --check     # exit 1 if it is stale
+python3 bin/build_speccheck_criteria.py --check     # exit 1 if it is out of date
 ```
 
-The overrides file has the same columns as a criteria file. An override row
-replaces **every** bundled row for the same metric (`software, field`) that it
-covers, so no stale `warn` row survives, and is then added. A row for one
-species covers that species. A row for `all` covers every species, including
-those with thresholds of their own, except any that the overrides have their own
-row for. Likewise, `short` and `long` cover that assembly type, and `all` covers
-both. Operator `drop` removes the
-bundled rows and adds nothing, which switches that criterion off; a `drop` that
-matches nothing is an error. A row that matches nothing bundled is simply added.
-Rows with no `source` are labelled `threshold`, so a result can be told from
-the QualiBact rows. After bumping speccheck, re-run the script and review the
-diff: it shows what changed upstream.
-
-`--speccheck_criteria` replaces the default file entirely for a run.
-
-**sylph.** speccheck's own baseline fails any sample whose top sylph hit is
-under 99% of reads (`top_sequence_abundance_percent >= 99`). The pipeline runs
-sylph with `--estimate-unknown`, so that value is a share of **all** reads and a
-clean isolate with some unclassified reads (adapters, plasmids missing from the
-database) falls under it. The overrides therefore replace it with a warning at
-85%. It isn't a failure, because the species check already judges whether a
-sample is the right species or mixed.
-
-**CheckM2.** QUAST measures the number of contigs, N50, genome size and GC as
-well, with the same thresholds, so the overrides drop CheckM2's.
-
-**Nanopore.** Each sample is only given the rows for its own assembly type.
-speccheck would otherwise ignore the limits for `all` species where a species has
-its own, even if those are only for the other type.
-
-**Depth.** The mean depth from the alignment QC reaches speccheck as a
-GHRU-style depth table (`Depth.Depth` and `Depth.Read_type` in
-`report.full.csv`; `long` for Nanopore, `short` for Illumina). No depth rows
-ship by default, so nothing gates on it. To gate, add rows to the overrides
-file, with independent thresholds per read type:
-
-```csv
-species,assembly_type,software,field,operator,value,severity,source,special_field
-Escherichia coli,short,DepthParser.short,Depth,>=,30,fail,threshold,
-Escherichia coli,long,DepthParser.long,Depth,>=,20,fail,threshold,
-```
-
-The depth is measured against the sample's reference genome, so it reflects the
-reference choice (a species representative unless the samplesheet names one).
-
-**Per project.** Depth requirements usually differ by project, so a project can
-have its own override rows (`--project_speccheck_overrides`), layered over the
-default criteria for that project's samples only. The CSV has one row per
-project and names its overrides file:
-
-```csv title="project_speccheck_overrides.csv"
-project_id,overrides
-tb_surveillance,/path/to/tb_overrides.csv
-enterics,/path/to/enterics_overrides.csv
-```
-
-Each overrides file has the criteria file's columns and the same semantics as
-`assets/speccheck_criteria_overrides.csv` (replace what
-they cover; `drop` removes), applied on top of
-the default criteria, or of `--speccheck_criteria`. For example (with
-made-up numbers), a project that needs 30x for short reads and 20x for long
-reads, whatever the species:
-
-```csv title="tb_overrides.csv"
-species,assembly_type,software,field,operator,value,severity,source,special_field
-all,short,DepthParser.short,Depth,>=,30,fail,,
-all,long,DepthParser.long,Depth,>=,20,fail,,
-```
-
-- Samples of a project that isn't listed, and samples with no project, use the
-  default criteria unchanged.
-- The merged criteria for each project are published to
-  `by_project/<project>/speccheck/speccheck_criteria.csv`, so a result can be
-  traced to its thresholds.
-- Checked at startup: each overrides file exists and has the criteria file's
-  columns; a project is listed once; a project with no samples gets a warning.
-  A `drop` that matches nothing in the base criteria stops the run: it is
-  almost certainly a typo.
-- The all-samples speccheck summary mixes samples judged by different
-  criteria; each project's own report (`by_project/<project>/speccheck/`)
-  reflects its thresholds.
-- Relative paths are resolved from the launch directory.
+- speccheck fails any sample whose most abundant species has under 99% of the reads. The pipeline counts that as a percentage of **all** reads, including unidentified ones, so a clean isolate can be under it. The default rule is a warning at 85% instead.
+- QUAST measures the number of contigs, N50, genome size and GC as well as CheckM2, with the same cutoffs, so CheckM2's are left out.
+- Each sample is only given the cutoffs for its own type of assembly. speccheck would otherwise ignore the general limits where a species has its own, even if those are only for the other type.
 
 ### Failures don't stop the run
 

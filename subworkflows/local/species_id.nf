@@ -38,6 +38,7 @@ include { samplesheetToList } from 'plugin/nf-schema'
 include { parseProjectDbs } from './project_dbs'
 include { resolveProjectDbs } from './project_dbs'
 include { brackenDistributions } from './project_dbs'
+include { qcRulesFiles } from './qc_rules'
 include { parseSpeciesIdMethods } from './species_id_method'
 include { resolveSpeciesIdMethod } from './species_id_method'
 
@@ -158,7 +159,8 @@ workflow SPECIES_ID {
         // Taxa to pool as one species (E. coli / Shigella): the bundled table, or
         // --species_groups in its place.
         def ch_species_groups = channel.value(file(params.species_groups ?: "${projectDir}/assets/species_groups.csv", checkIfExists: true))
-        def species_check_out = SPECIES_CHECK(ch_check_in, ch_species_id_manifest, ch_project_taxids, ch_species_groups)
+        def ch_qc_rules = channel.value(qcRulesFiles("${projectDir}/assets/qc_rules.csv", params.qc_rules))
+        def species_check_out = SPECIES_CHECK(ch_check_in, ch_species_id_manifest, ch_project_taxids, ch_qc_rules, ch_species_groups)
         ch_species_check = species_check_out.result
         ch_sylph_pooled = species_check_out.pooled_profile
 

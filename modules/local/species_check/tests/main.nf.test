@@ -25,7 +25,8 @@ nextflow_process {
                 ]
                 input[1] = file("\${projectDir}/tests/data/species_groups/manifest.csv", checkIfExists: true)
                 input[2] = []
-                input[3] = file("\${projectDir}/tests/data/species_groups/species_groups.csv", checkIfExists: true)
+                input[3] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
+                input[4] = file("\${projectDir}/tests/data/species_groups/species_groups.csv", checkIfExists: true)
                 """
             }
         }
@@ -62,7 +63,8 @@ nextflow_process {
                 ]
                 input[1] = file("\${projectDir}/tests/data/species_groups/manifest.csv", checkIfExists: true)
                 input[2] = []
-                input[3] = []
+                input[3] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
+                input[4] = []
                 """
             }
         }
@@ -90,7 +92,8 @@ nextflow_process {
                 ]
                 input[1] = file("\${projectDir}/tests/data/species_groups/manifest.csv", checkIfExists: true)
                 input[2] = []
-                input[3] = file("\${projectDir}/tests/data/species_groups/species_groups.csv", checkIfExists: true)
+                input[3] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
+                input[4] = file("\${projectDir}/tests/data/species_groups/species_groups.csv", checkIfExists: true)
                 """
             }
         }
@@ -105,6 +108,34 @@ nextflow_process {
             def pooled = file(process.out.pooled_profile.get(0).get(1).toString()).readLines()
             assert pooled.size() == 3                   // header + the pool + the Salmonella row
             assert pooled[2].contains('Salmonella enterica')
+        }
+    }
+
+    test("a project's own rule for the least that's needed for a match") {
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id:'S1', platform:'nanopore', sample_type:'isolate', expected_taxid:'562', project_id:'project_a' ],
+                    file("\${projectDir}/tests/data/species_groups/contaminated.sylph.tsv", checkIfExists: true),
+                    [],
+                    []
+                ]
+                input[1] = file("\${projectDir}/tests/data/species_groups/manifest.csv", checkIfExists: true)
+                input[2] = []
+                input[3] = [file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true), file("\${projectDir}/tests/data/qc_rules.csv", checkIfExists: true)]
+                input[4] = file("\${projectDir}/tests/data/species_groups/species_groups.csv", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def lines = file(process.out.result.get(0).get(1).toString()).readLines()
+            def cols = [lines[0].split('\t'), lines[1].split('\t')].transpose().collectEntries { pair -> [(pair[0]): pair[1]] }
+            assert cols.sylph_min_expected_pct == '80'
+            assert cols.sylph_verdict == 'match'
         }
     }
 
@@ -125,7 +156,8 @@ nextflow_process {
                 ]
                 input[1] = file(dir + "/species_groups/manifest.csv", checkIfExists: true)
                 input[2] = []
-                input[3] = []
+                input[3] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
+                input[4] = []
                 """
             }
         }
@@ -157,7 +189,8 @@ nextflow_process {
                 ]
                 input[1] = file(dir + "/species_groups/manifest.csv", checkIfExists: true)
                 input[2] = []
-                input[3] = []
+                input[3] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
+                input[4] = []
                 """
             }
         }
@@ -186,7 +219,8 @@ nextflow_process {
                 ]
                 input[1] = file(dir + "/species_groups/manifest.csv", checkIfExists: true)
                 input[2] = []
-                input[3] = []
+                input[3] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
+                input[4] = []
                 """
             }
         }

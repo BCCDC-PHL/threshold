@@ -25,11 +25,10 @@ taxonomy, so the manifest is required whenever there are expected taxa.
 Verdicts:
   match        - the hits within an expected taxid have at least
                  --sylph-min-expected-pct of the reads that all of the hits
-                 have (for `metagenomic` samples: any hit is within one)
+                 have
   mixed        - they have less, but the top hit is one of them: the right
-                 species, with too much of something else
-  mismatch     - they have less, and the top hit isn't one of them (for
-                 `metagenomic`: no hit is)
+                 species, with too much of something else (not used for `metagenomic`)
+  mismatch     - they have less, and the top hit isn't one of them
   unresolved   - not a match, and the top hit's accession (for `metagenomic`: no matching hit,
                  and at least one hit's accession) isn't in the manifest, so
                  there's no taxonomy to compare against
@@ -52,10 +51,9 @@ as estimated by Bracken where it can be (see below), else as kraken2 counted:
   not_checked    - no expected taxa
   no_hit         - no reads classified
   low_classified - fewer than --kraken2-min-classified-pct of all reads were
-                   classified, so a match/mismatch call isn't made (not applied
-                   to `metagenomic` samples, where much is expected to be unknown)
+                   classified, so a match/mismatch call isn't made
   match          - E is at least --kraken2-min-expected-pct of the CLASSIFIED
-                   reads (`metagenomic`: --kraken2-min-metagenomic-pct, and > 0)
+                   reads, and > 0
   mixed          - otherwise, if the most abundant species is an expected one (within
                    an expected taxon, or the species of an expected strain). Without
                    Bracken this can also be a pure sample, whose reads kraken2 could
@@ -74,10 +72,10 @@ expected taxid is below species, where Bracken stops, or when Bracken had too fe
 reads to estimate from. bracken_expected_pct is NA in those cases and the verdict
 used kraken2_expected_pct. The classified share is always kraken2's.
 
-The minimums that applied to the sample are reported too (sylph_min_expected_pct, NA
-for a metagenomic sample; kraken2_min_expected_pct,
-which is --kraken2-min-metagenomic-pct for a metagenomic sample, and
-kraken2_min_classified_pct, NA for one), so a verdict can be explained later.
+The minimums come from the QC rules (see bin/qc_rules.py), and depend on the sample.
+Without one, any amount is enough. They are reported too (sylph_min_expected_pct,
+kraken2_min_expected_pct, kraken2_min_classified_pct; NA if there isn't one), so a
+verdict can be explained later.
 
 The sample's own verdict is the one of the tool that --species-id-method names,
 in species_verdict, with that tool's top species and its share of ALL reads
@@ -315,22 +313,23 @@ def sylph_expected_pct(entries, expected):
     return 100.0 * sum(e["sequence_abundance"] for e in entries if entry_matched_taxid(e, expected)) / total
 
 
-def verdict_for(entries, expected, sample_type, min_expected):
+def verdict_for(entries, expected, sample_type, min_expected=None):
     """(verdict, matched expected taxid or None), from the pooled entries."""
     if not entries:
         return "no_hit", None
     if not expected:
         return "not_checked", None
+    enough = (sylph_expected_pct(entries, expected) or 0) >= (min_expected or 0)
     if sample_type == "metagenomic":
         for e in entries:
             m = entry_matched_taxid(e, expected)
             if m:
-                return "match", m
+                return ("match", m) if enough else ("mismatch", None)
         return ("unresolved" if any(not is_resolved(e["top"]) for e in entries) else "mismatch"), None
     top = entries[0]
     # The most abundant entry that is within an expected taxon
     m = next((m for m in (entry_matched_taxid(e, expected) for e in entries) if m), None)
-    if m and sylph_expected_pct(entries, expected) >= min_expected:
+    if m and enough:
         return "match", m
     if not is_resolved(top["top"]):
         return "unresolved", None
@@ -503,7 +502,7 @@ def top_species(report, total, groups):
     return best["name"], 100.0 * sum(e["clade"] for e in top["entries"]) / total, top["group"]["species_name"] if top["group"] else None
 
 
-def evaluate_kraken2(report, bracken, expected, sample_type, min_expected, min_classified, min_metagenomic, groups=()):
+def evaluate_kraken2(report, bracken, expected, sample_type, min_expected=None, min_classified=None, groups=()):
     """The verdict on one database's result. bracken: Bracken's report for it, or
     None; the expected taxa's share is taken from there if it can be."""
     total, classified = report["total"], report["classified"]
@@ -542,12 +541,12 @@ def evaluate_kraken2(report, bracken, expected, sample_type, min_expected, min_c
         result["bracken_expected_pct"] = expected_pct
     result["verdict_pct"] = expected_pct
     result["matched"] = best if reads else None
-    if sample_type == "metagenomic":
-        result["verdict"] = "match" if reads and expected_pct >= min_metagenomic else "mismatch"
-    elif classified_pct < min_classified:
+    if classified_pct < (min_classified or 0):
         result["verdict"] = "low_classified"
-    elif reads and expected_pct >= min_expected:
+    elif reads and expected_pct >= (min_expected or 0):
         result["verdict"] = "match"
+    elif sample_type == "metagenomic":
+        result["verdict"] = "mismatch"
     else:
         result["verdict"] = "mixed" if top_is_expected(counted, expected, groups) else "mismatch"
     return result
@@ -559,7 +558,7 @@ def kraken2_db_name(path, sample):
     return name.removeprefix(sample + ".")
 
 
-def check_kraken2(paths, bracken_paths, sample, expected, sample_type, min_expected, min_classified, min_metagenomic, groups=()):
+def check_kraken2(paths, bracken_paths, sample, expected, sample_type, min_expected=None, min_classified=None, groups=()):
     """Evaluate each database's report; the best verdict decides the values reported.
     Returns the kraken2_* and bracken_* output fields (NA when there are no reports),
     and the top species (see top_species; None if there isn't one)."""
@@ -571,7 +570,7 @@ def check_kraken2(paths, bracken_paths, sample, expected, sample_type, min_expec
         db = kraken2_db_name(path, sample)
         bracken_path = bracken_reports.get(f"{sample}.{db}{BRACKEN_REPORT_SUFFIX}")
         bracken = parse_kraken2_report(bracken_path) if bracken_path else None
-        r = evaluate_kraken2(parse_kraken2_report(path), bracken, expected, sample_type, min_expected, min_classified, min_metagenomic, groups)
+        r = evaluate_kraken2(parse_kraken2_report(path), bracken, expected, sample_type, min_expected, min_classified, groups)
         r["db"] = db
         results.append(r)
     best = min(results, key=lambda r: (KRAKEN2_VERDICT_ORDER.index(r["verdict"]), -(r.get("verdict_pct") or 0), -r["classified_pct"]))
@@ -594,13 +593,15 @@ def check_kraken2(paths, bracken_paths, sample, expected, sample_type, min_expec
     ], best["top_species"]
 
 
+def minimum(value):
+    return NA if value is None else f"{value:g}"
+
+
 def kraken2_minimums(args):
     """The minimums that kraken2's verdict was subject to, for the output (NA if none were)."""
     if not args.kraken2_report:
         return [NA, NA]
-    if args.sample_type == "metagenomic":
-        return [f"{args.kraken2_min_metagenomic_pct:g}", NA]
-    return [f"{args.kraken2_min_expected_pct:g}", f"{args.kraken2_min_classified_pct:g}"]
+    return [minimum(args.kraken2_min_expected_pct), minimum(args.kraken2_min_classified_pct)]
 
 
 def main():
@@ -615,10 +616,9 @@ def main():
     ap.add_argument("--project-expected-taxids", default=None, help="CSV of project_id,expected_taxid (one-to-many)")
     ap.add_argument("--kraken2-report", action="append", default=[], help="a kraken2 report for this sample (repeat for several databases): <sample>.<database>.kraken2.report.txt")
     ap.add_argument("--bracken-report", action="append", default=[], help="a Bracken report for this sample (repeat for several databases): <sample>.<database>.bracken.report.txt")
-    ap.add_argument("--sylph-min-expected-pct", type=float, default=70.0, help="match needs at least this %% of the reads that sylph identified in the expected taxa (not for metagenomic samples)")
-    ap.add_argument("--kraken2-min-expected-pct", type=float, default=70.0, help="match needs at least this %% of the classified reads in the expected taxa")
-    ap.add_argument("--kraken2-min-classified-pct", type=float, default=50.0, help="below this %% of all reads classified, no match/mixed/mismatch call is made (low_classified)")
-    ap.add_argument("--kraken2-min-metagenomic-pct", type=float, default=1.0, help="for metagenomic samples: min %% of the classified reads in the expected taxa")
+    ap.add_argument("--sylph-min-expected-pct", type=float, help="match needs at least this %% of the reads that sylph identified in the expected taxa (default: any)")
+    ap.add_argument("--kraken2-min-expected-pct", type=float, help="match needs at least this %% of the classified reads in the expected taxa (default: any)")
+    ap.add_argument("--kraken2-min-classified-pct", type=float, help="below this %% of all reads classified, no match/mixed/mismatch call is made (low_classified; default: always make one)")
     ap.add_argument("--manifest", default=None, help="species_db manifest.csv (accession -> taxid/species_taxid/species_name); required with --expected-taxid")
     ap.add_argument("--species-groups", default=None, help="CSV of group,taxid,species_name: taxa to pool and treat as one species (E. coli / Shigella)")
     ap.add_argument("--pooled-profile-out", default=None, help="write the sylph profile with each pool of hits as one row (for speccheck)")
@@ -654,7 +654,7 @@ def main():
 
     kraken2_fields, kraken2_top = check_kraken2(
         args.kraken2_report, args.bracken_report, args.sample, expand_expected(expected, groups), args.sample_type,
-        args.kraken2_min_expected_pct, args.kraken2_min_classified_pct, args.kraken2_min_metagenomic_pct, groups,
+        args.kraken2_min_expected_pct, args.kraken2_min_classified_pct, groups,
     )
     if args.species_id_method == "kraken2":
         species_verdict, species_top = kraken2_fields[0], kraken2_top
@@ -692,7 +692,7 @@ def main():
         ";".join(taxon_names(expected, manifest, args.kraken2_report)) or NA,
     ] + kraken2_minimums(args) + [
         NA if expected_pct is None else f"{expected_pct:.4g}",
-        NA if args.sample_type == "metagenomic" else f"{args.sylph_min_expected_pct:g}",
+        minimum(args.sylph_min_expected_pct),
     ]
     if len(fields) != len(OUTPUT_FIELDS):
         sys.exit(f"internal error: {len(fields)} values for {len(OUTPUT_FIELDS)} output columns")

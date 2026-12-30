@@ -1,0 +1,4 @@
+project_id,species,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source
+project_a,,,,,sylph_expected_pct,,80,,,test
+project_a,,,,illumina,alignment_mean_depth_x,60,30,,,test
+project_a,,,,,assembly_n50_bp,,15000,,,test

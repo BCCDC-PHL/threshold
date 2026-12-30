@@ -24,6 +24,10 @@ input:
         type: file
         description: species_db manifest.csv resolving accessions to taxid/species_taxid/species_name - required when meta.expected_taxid is set
         pattern: "*.csv"
+  - - qc_rules:
+        type: file
+        description: QC rules files with the cutoffs, the ones that take precedence last (assets/qc_rules.csv, and the user's own)
+        pattern: "*.csv"
 
 output:
   - result:

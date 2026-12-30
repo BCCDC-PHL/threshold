@@ -67,9 +67,7 @@ Only the stages that ran for the sample are present.
 For each field in `--multiqc_group_by` (default `project_id`), each value gets a
 MultiQC report, a `sample_summary.csv` filtered to its samples, and speccheck's
 report over just those samples (`speccheck/`: `report.csv`, `report.full.csv`,
-`report.html`, only for groups with at least one speccheck result; for a
-project with `--project_speccheck_overrides` also `speccheck_criteria.csv`, the
-criteria its samples were judged against):
+`report.html`, only for groups with at least one speccheck result):
 
 ```
 by_project/<project_id>/    project_id-<value>_multiqc_report.html, sample_summary.csv, speccheck/
@@ -242,22 +240,22 @@ kraken2, if run) found with the taxa the sample should be.
 | `sylph_dbs`                         | The sylph databases searched (file names, `;`-separated).                                                                                                                                                                                                                                                                    |
 | `sylph_classified_pct`              | Share of all reads sylph assigned to any genome: the sum of the hits' sequence abundance.                                                                                                                                                                                                                                    |
 | `sylph_expected_pct`                | Percentage of the reads that sylph assigned to any genome (not of all reads) that are in the expected taxa. The verdict goes by this.                                                                                                                                                                                        |
-| `sylph_min_expected_pct`            | The least that it could be for a match (`--sylph_min_expected_pct`). `NA` for a metagenomic sample, where any expected hit is a match.                                                                                                                                                                                       |
+| `sylph_min_expected_pct`            | The least that it could be for a match ([QC rules](usage.md#qc-rules)). `NA` if there's no minimum: by default for a metagenomic sample, where any expected hit is a match.                                                                                                                                                  |
 
 **kraken2** (`NA` for samples with no kraken2 database)
 
-| Column                       | Meaning                                                                                                                                                                             |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kraken2_verdict`            | `match`, `mixed`, `mismatch`, `low_classified`, `no_hit` or `not_checked`. With several databases, the best one wins.                                                               |
-| `kraken2_matched_taxid`      | The expected taxid (or member of its species group) the result matched.                                                                                                             |
-| `kraken2_expected_pct`       | Percentage of the _classified_ reads that fall in the expected taxa, as counted by kraken2 itself.                                                                                  |
-| `kraken2_classified_pct`     | Percentage of _all_ reads kraken2 classified.                                                                                                                                       |
-| `kraken2_top_taxon`          | The most abundant taxon.                                                                                                                                                            |
-| `kraken2_top_pct`            | That taxon's percentage of the classified reads.                                                                                                                                    |
-| `kraken2_dbs`                | The databases used (`;`-separated).                                                                                                                                                 |
-| `kraken2_best_db`            | The database whose result decided the verdict.                                                                                                                                      |
-| `kraken2_min_expected_pct`   | The least that `kraken2_expected_pct` (or `bracken_expected_pct`) could be for a match: `--kraken2_min_expected_pct`, or `--kraken2_min_metagenomic_pct` for a metagenomic sample.  |
-| `kraken2_min_classified_pct` | The least that `kraken2_classified_pct` could be for a match, mixed or mismatch to be called (`--kraken2_min_classified_pct`). `NA` for a metagenomic sample, which has no minimum. |
+| Column                       | Meaning                                                                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kraken2_verdict`            | `match`, `mixed`, `mismatch`, `low_classified`, `no_hit` or `not_checked`. With several databases, the best one wins.                                                                          |
+| `kraken2_matched_taxid`      | The expected taxid (or member of its species group) the result matched.                                                                                                                        |
+| `kraken2_expected_pct`       | Percentage of the _classified_ reads that fall in the expected taxa, as counted by kraken2 itself.                                                                                             |
+| `kraken2_classified_pct`     | Percentage of _all_ reads kraken2 classified.                                                                                                                                                  |
+| `kraken2_top_taxon`          | The most abundant taxon.                                                                                                                                                                       |
+| `kraken2_top_pct`            | That taxon's percentage of the classified reads.                                                                                                                                               |
+| `kraken2_dbs`                | The databases used (`;`-separated).                                                                                                                                                            |
+| `kraken2_best_db`            | The database whose result decided the verdict.                                                                                                                                                 |
+| `kraken2_min_expected_pct`   | The least that `kraken2_expected_pct` (or `bracken_expected_pct`) could be for a match: see [QC rules](usage.md#qc-rules).                                                                     |
+| `kraken2_min_classified_pct` | The least that `kraken2_classified_pct` could be for a match, mixed or mismatch to be called ([QC rules](usage.md#qc-rules)). `NA` if there's no minimum: by default for a metagenomic sample. |
 
 **Bracken** (Illumina, for the `kraken2_best_db` database; `NA` if Bracken did not run on it or found too few reads)
 
@@ -363,16 +361,16 @@ strain, so read these as indicators). riker's own files are in
 made, including the ones that passed: one row per rule. The overall result
 (`speccheck_overall_qc`) is that of the worst one.
 
-| Column                       | Meaning                                                                                                          |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `sample`                     | The sample id.                                                                                                   |
-| `tool`                       | The tool that made the measurement, as speccheck names it (CheckM2 is `Checkm`).                                 |
-| `metric`                     | What was measured, as speccheck names it.                                                                        |
-| `value`                      | The value, or `NA` if the tool's output didn't have it.                                                          |
-| `operator`                   | What the value must be, compared with the cutoffs: `>=`, `<=`, `=`, `>`, `<`, or `regex` for a pattern to match. |
-| `warn_cutoff`, `fail_cutoff` | The cutoffs for a warning and for a failure. `NA` if the rule has only the other one.                            |
-| `source`                     | Where the rule is from, as in the [criteria file](usage.md#speccheck-criteria).                                  |
-| `status`                     | `PASS`, `WARN`, `FAIL`, or `NOT_EVALUATED` if there's no value.                                                  |
+| Column                       | Meaning                                                                                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `sample`                     | The sample id.                                                                                                                           |
+| `tool`                       | The tool that made the measurement, as speccheck names it (CheckM2 is `Checkm`).                                                         |
+| `metric`                     | What was measured, as speccheck names it.                                                                                                |
+| `value`                      | The value, or `NA` if the tool's output didn't have it.                                                                                  |
+| `operator`                   | What the value must be, compared with the cutoffs: `>=`, `<=`, `=`, `>`, `<`, or `regex` for a pattern to match.                         |
+| `warn_cutoff`, `fail_cutoff` | The cutoffs for a warning and for a failure. `NA` if the rule has only the other one.                                                    |
+| `source`                     | Where the rule is from, as in the [QC rules](usage.md#qc-rules) or the [published cutoffs](usage.md#published-cutoffs-for-each-species). |
+| `status`                     | `PASS`, `WARN`, `FAIL`, or `NOT_EVALUATED` if there's no value.                                                                          |
 
 ### Files in another tool's format
 
