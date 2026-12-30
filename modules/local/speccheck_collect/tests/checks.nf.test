@@ -33,9 +33,34 @@ nextflow_process {
             def lines = path(process.out.checks.get(0).get(1)).readLines()
             assert lines.first() == 'sample\ttool\tmetric\tvalue\toperator\twarn_cutoff\tfail_cutoff\tsource\tstatus'
             // passed, a warning, and failed
-            assert 'S1\tSylph\ttop_sequence_abundance_percent\t95.8\t>=\t85\t70\tthreshold\tPASS' in lines
+            assert 'S1\tSylph\ttop_sequence_abundance_percent\t95.8\t>=\t85\tNA\tthreshold\tPASS' in lines
             assert 'S1\tCheckm\tContamination\t9.7\t<=\t2\t16\tqualibact-v1.0\tWARN' in lines
             assert 'S1\tQuast\tN50\t18000\t>=\t23000\t20000\tqualibact-v1.0\tFAIL' in lines
+            // CheckM2 measures it too, but only QUAST's is checked
+            assert !lines.any { line -> line.contains('N50 (scaffolds)') }
+        }
+    }
+
+    test("Nanopore: the general N50 limit applies, although the species has its own for short reads") {
+
+        when {
+            process {
+                """
+                def data = "\${projectDir}/tests/data/speccheck_checks"
+                input[0] = [
+                    [ id:'S1', platform:'nanopore' ],
+                    [file("\${data}/poor.quast.tsv", checkIfExists: true), file("\${data}/sylph.tsv", checkIfExists: true)],
+                    'Escherichia coli',
+                    file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def lines = path(process.out.checks.get(0).get(1)).readLines()
+            assert lines.findAll { line -> line.contains('\tN50\t') } == ['S1\tQuast\tN50\t18000\t>=\tNA\t2000\tspeccheck-default\tPASS']
         }
     }
 }

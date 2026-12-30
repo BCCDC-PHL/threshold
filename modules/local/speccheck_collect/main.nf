@@ -51,12 +51,14 @@ process SPECCHECK_COLLECT {
     """
     printf 'sample_id,species\\n%s,%s\\n' '${meta.id}' '${species}' > metadata.csv
 
+    select_speccheck_criteria.py --assembly-type ${assembly_type} ${criteria} > ${assembly_type}_criteria.csv
+
     speccheck collect inputs/*/* \\
         --sample '${meta.id}' \\
         --organism '${species}' \\
         --assembly-type ${assembly_type} \\
         --metadata metadata.csv \\
-        --criteria-file ${criteria} \\
+        --criteria-file ${assembly_type}_criteria.csv \\
         ${args} \\
         --output-file ${prefix}.speccheck.csv
 
@@ -65,7 +67,7 @@ process SPECCHECK_COLLECT {
         --sample '${meta.id}' \\
         --organism '${species}' \\
         --assembly-type ${assembly_type} \\
-        --criteria ${criteria} \\
+        --criteria ${assembly_type}_criteria.csv \\
         detailed.${prefix}.speccheck.csv > checks.tsv \\
         && mv checks.tsv ${prefix}.speccheck_checks.tsv \\
         || echo 'WARNING: could not list the checks' >&2

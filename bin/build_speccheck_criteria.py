@@ -9,10 +9,15 @@ file replaces the bundled one entirely. So thresholds we want to control live
 in a small, reviewable overrides file (assets/speccheck_criteria_overrides.csv,
 same columns as the criteria file) and this script merges the two.
 
-An override row replaces EVERY base row with the same
-(species, assembly_type, software, field) - the whole set of thresholds for
-that metric, so a stale warn row is never left behind - and is then added. A
-row with operator `drop` (value ignored) removes those base rows and adds
+An override row replaces EVERY base row for the same metric (software, field) that it
+covers - the whole set of thresholds, so a stale warn row is never left behind - and
+is then added. What it covers:
+  - species: a row for a species covers that species. A row for `all` covers every
+    species, including those with thresholds of their own, except the ones that
+    the overrides have their own row for.
+  - assembly type: `short` and `long` cover that type, `all` covers both. If only one
+    type of an `all` base row is covered, the row is kept for the other one.
+A row with operator `drop` (value ignored) removes those base rows and adds
 nothing, i.e. switches the criterion off. A row that matches no base row is
 just added (depth rows, for instance, have nothing to replace). A `drop` that
 matches nothing is an error: it is almost certainly a typo.
@@ -59,28 +64,43 @@ def bundled_criteria():
     return get_default_criteria_path()
 
 
+def types(assembly_type):
+    return {"short", "long"} if assembly_type == "all" else {assembly_type}
+
+
 def merge(base, overrides):
     """Return (rows, replaced, dropped, added) - the merged rows plus counts."""
     keys = {tuple(row[col] for col in KEY) for row in overrides}
-    kept = [row for row in base if tuple(row[col] for col in KEY) not in keys]
-    removed = {key: 0 for key in keys}
+    matched = set()
+    kept = []
     for row in base:
-        key = tuple(row[col] for col in KEY)
-        if key in removed:
-            removed[key] += 1
+        species, metric = row["species"], (row["software"], row["field"])
+        same_metric = [key for key in keys if key[2:] == metric]
+        # The overrides' own rows for a species come before theirs for `all`
+        covering = [key for key in same_metric if key[0] == species]
+        for_all = [key for key in same_metric if key[0] == "all" and species != "all"]
+        remaining = types(row["assembly_type"])
+        for key in covering + for_all:
+            covered = remaining & types(key[1])
+            if covered:
+                matched.add(key)
+                remaining = remaining - covered
+        if remaining == types(row["assembly_type"]):
+            kept.append(row)
+        elif remaining:
+            kept.append(dict(row, assembly_type=remaining.pop()))
 
     additions, dropped = [], 0
     for row in overrides:
         key = tuple(row[col] for col in KEY)
         if row["operator"] == "drop":
-            if not removed[key]:
+            if key not in matched:
                 sys.exit("error: 'drop' override matches no base row (typo?): " + ", ".join(key))
             dropped += 1
             continue
         row = dict(row, source=row["source"] or DEFAULT_SOURCE)
         additions.append(row)
-    replaced = sum(1 for key, n in removed.items() if n)
-    return kept + additions, replaced, dropped, len(additions)
+    return kept + additions, len(matched), dropped, len(additions)
 
 
 def render(rows):
