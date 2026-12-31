@@ -1,6 +1,6 @@
 # BCCDC-PHL/threshold: QC rules
 
-Every rule that the pipeline uses to judge a sample, and where to change it. There are two results for each sample: the [species check](#species-check) and [assembly QC](#assembly-qc).
+Every rule that the pipeline uses to judge a sample, and where to change it. There are two results for a sample: the [species check](#species-check) and [assembly QC](#assembly-qc). Negative controls also have [sample QC](#sample-qc).
 
 This page describes the default settings. The cutoffs that are the same for every species are in [`assets/qc_rules.csv`](../assets/qc_rules.csv). All of the cutoffs can be changed, for all samples or for one project: see [Using your own cutoffs](#using-your-own-cutoffs).
 
@@ -33,7 +33,7 @@ The other verdicts mean that there was nothing to judge: `not_checked`, `no_hit`
 
 Is the assembly good enough for its species? [speccheck](https://github.com/happykhan/speccheck) decides. The result is `speccheck_overall_qc` in `sample_summary.csv`: the worst result of all of the checks, so one FAIL is enough to fail the sample.
 
-It's only done for isolates that have an assembly, and whose species is a `match`, `mixed` or `not_checked`. Otherwise it isn't known which species' cutoffs to use.
+It's only done for isolates that have an assembly (negative controls don't), and whose species is a `match`, `mixed` or `not_checked`. Otherwise it isn't known which species' cutoffs to use.
 
 ### The same for every species
 
@@ -72,6 +72,20 @@ A species that isn't in the file gets the checks in the first table, and very lo
 - **Depth of coverage.** It's measured, but there's no default cutoff, because what's needed depends on the project.
 - **The number of contigs in Nanopore assemblies.** The published cutoffs are for short reads.
 - **Anything that wasn't measured**, because its database wasn't given or its step failed. The check is left out, and doesn't count against the sample.
+
+## Sample QC
+
+Is there too much in a negative control? The result is `sample_qc` in `sample_summary.csv`. Other samples don't have one.
+
+| Check         | Measured by      | Warns       | Fails     |
+| ------------- | ---------------- | ----------- | --------- |
+| Trimmed bases | fastp, fastplong | over 0.1 Mb | over 1 Mb |
+
+- **Trimmed bases** are counted after trimming, but before host reads are removed. So a control that's full of human DNA fails, but one that only has adapter dimers doesn't.
+- **If it wasn't measured,** because a step failed, there's no result. That isn't a pass.
+- **What was found makes no difference.** The species check still says what's in a negative control, to help find out where it came from, but a `match` isn't good news.
+
+Negative controls aren't assembled, so they have no assembly QC.
 
 ## Species check or Species Reads?
 

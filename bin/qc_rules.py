@@ -64,6 +64,10 @@ SPECCHECK_METRICS = {
     "alignment_mean_depth_x": ("DepthParser", "Depth", 1),
 }
 
+# Checked by build_sample_summary.py, against the summary's own columns. Only for negative
+# controls so far.
+SAMPLE_QC_METRICS = ["trimmed_bases"]
+
 
 def read_rules(path):
     with open(path, newline="", encoding="utf-8-sig") as fh:
@@ -73,18 +77,19 @@ def read_rules(path):
             sys.exit(f"error: {path}: the columns should be {','.join(COLUMNS)}")
         rules = [{column: (row.get(column) or "").strip() for column in COLUMNS} for row in reader]
     for rule in rules:
-        if rule["metric"] not in SPECIES_CHECK_METRICS and rule["metric"] not in SPECCHECK_METRICS:
+        if not any(rule["metric"] in metrics for metrics in (SPECIES_CHECK_METRICS, SPECCHECK_METRICS, SAMPLE_QC_METRICS)):
             sys.exit(f"error: {path}: there can't be a rule for '{rule['metric']}'")
         for column in CUTOFFS:
             rule[column] = float(rule[column]) if rule[column] else None
     return rules
 
 
-def rules_for(sample, paths):
-    """The rule for each metric that has one, for a sample: a dict of the SELECTORS."""
+def rules_for(sample, files):
+    """The rule for each metric that has one, for a sample: a dict of the SELECTORS.
+    files: the rules in each file, from read_rules."""
     chosen = {}
-    for path in paths:
-        for rule in read_rules(path):
+    for rules in files:
+        for rule in rules:
             if any(rule[s] and rule[s] != sample.get(s) for s in SELECTORS):
                 continue
             specificity = [bool(rule[s]) for s in SELECTORS]
@@ -100,6 +105,32 @@ def species_check_options(rules):
         if metric in rules and rules[metric]["fail_below"] is not None:
             options += [option, f"{rules[metric]['fail_below']:.10g}"]
     return options
+
+
+def sample_qc(measured, rules):
+    """(PASS, WARN or FAIL, and why) for a row of the sample summary. (None, None) if
+    nothing was checked: there's no rule, or nothing was measured."""
+    results = []
+    for metric in SAMPLE_QC_METRICS:
+        try:
+            value = float(measured[metric])
+        except (KeyError, TypeError, ValueError):
+            continue
+        rule = rules.get(metric, {})
+        for column in ("fail_below", "fail_above", "warn_below", "warn_above"):
+            cutoff = rule.get(column)
+            if cutoff is None:
+                continue
+            severity, side = column.split("_")
+            passed = value >= cutoff if side == "below" else value <= cutoff
+            sign = {("below", True): ">=", ("below", False): "<", ("above", True): "<=", ("above", False): ">"}[side, passed]
+            results.append(("PASS" if passed else severity.upper(), (metric, side), f"{metric} {value:.10g} {sign} {cutoff:.10g}"))
+    if not results:
+        return None, None
+    worst = max((result for result, _, _ in results), key=["PASS", "WARN", "FAIL"].index)
+    # For a pass, that leaves the limit for a warning, if there is one: it comes last
+    reasons = {limit: why for result, limit, why in results if result == worst}
+    return worst, "; ".join(reasons.values())
 
 
 def speccheck_criteria(published, rules, platform):
@@ -145,7 +176,7 @@ def main():
         command.add_argument("rules", nargs="+", help="rules files, the ones that take precedence last")
     args = parser.parse_args()
 
-    rules = rules_for({s: getattr(args, s, "") for s in SELECTORS}, args.rules)
+    rules = rules_for({s: getattr(args, s, "") for s in SELECTORS}, [read_rules(path) for path in args.rules])
     if args.command == "species-check":
         print(*species_check_options(rules))
         return

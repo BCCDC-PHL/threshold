@@ -31,7 +31,7 @@ The pipeline does not try to infer what kind of library each sample is - it take
 | `busco_lineage`          | no       | BUSCO lineage dataset to use for this sample, e.g. `enterobacteriaceae_odb12.2`. Overrides the lineage that would be looked up from the species. Only used with `--busco_db`.                                                                                                                                                                                                                                                                                                                                            |
 | `project_id`             | no       | Project the sample belongs to (letters, numbers, `_`, `-`, `.`). Samples sharing a `project_id` get their own MultiQC report and `sample_summary.csv` (see [Per-group reports](#per-group-reports)).                                                                                                                                                                                                                                                                                                                     |
 | `tags`                   | no       | Free-form labels, colon-separated (e.g. `rerun:validation`), the same format as nf-core/seqinspector. Each tag gets its own report and summary.                                                                                                                                                                                                                                                                                                                                                                          |
-| `control`                | no       | `positive` or `negative` if the sample is a control, else empty. It's reported with the results, but doesn't change them.                                                                                                                                                                                                                                                                                                                                                                                                |
+| `control`                | no       | `positive` or `negative` if the sample is a control, else empty. It's reported with the results. A negative control is judged by [how much data is in it](qc-rules.md#sample-qc), and isn't assembled.                                                                                                                                                                                                                                                                                                                   |
 | `publish_dehosted_reads` | no       | `true` to publish this sample's final (dehosted) reads to `by_sample/<sample>/dehost/`. Off by default; `--publish_dehosted_reads` turns it on for all samples.                                                                                                                                                                                                                                                                                                                                                          |
 
 Every column describes the sample, not the run, so all rows for the same `sample` must agree on `platform`, `sample_type`, `expected_taxid`, `reference`, `genome_size`, `busco_lineage`, `project_id`, `tags`, `control` and `publish_dehosted_reads`.
@@ -540,7 +540,7 @@ The group directories are `by_project`, `by_tag`, `by_sample_type` and `by_platf
 
 ### QC rules
 
-`--qc_rules` sets the cutoffs for the species check and assembly QC. [QC rules](qc-rules.md) explains what each check is for, and has the defaults. For example, with made-up numbers:
+`--qc_rules` sets the cutoffs for the species check, assembly QC and sample QC. [QC rules](qc-rules.md) explains what each check is for, and has the defaults. For example, with made-up numbers:
 
 ```csv title="qc_rules.csv"
 project_id,species,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source
@@ -551,6 +551,7 @@ tb_genomics,,,,nanopore,alignment_mean_depth_x,40,20,,,lab
 enterics,,,,,assembly_n_contigs,,,300,500,lab
 enterics,Salmonella enterica,,,,assembly_n_contigs,,,200,400,lab
 enterics,,,,,assembly_gc_pct,,,,,lab
+enterics,,negative,,,trimmed_bases,,,500000,5000000,lab
 ```
 
 | Column                                                        | Contents                                                                                              |
@@ -593,6 +594,12 @@ Your rules are added to the defaults in `assets/qc_rules.csv`, and replace the o
 
 There's no default for the depth, so it's only checked if you add a rule.
 
+**For sample QC**, of negative controls. The rule needs `negative` in its `control` column:
+
+| Metric          | Measured by                                                               |
+| --------------- | ------------------------------------------------------------------------- |
+| `trimmed_bases` | fastp, fastplong: bases after trimming, but before host reads are removed |
+
 The file is checked when the run starts. A mistake, such as an unknown metric or two rules for the same samples, stops the run. A project that isn't in the samplesheet is only a warning.
 
 `--qc_rules` replaces `--sylph_min_expected_pct`, `--kraken2_min_expected_pct`, `--kraken2_min_classified_pct`, `--kraken2_min_metagenomic_pct`, `--project_speccheck_overrides` and `--speccheck_criteria`. The run stops if any of those are given.
@@ -622,8 +629,7 @@ in case it was transient. The all-samples steps (`MULTIQC`, `SPECCHECK_SUMMARY`,
 `SAMPLE_SUMMARY`) are strict: if one fails, the run stops after the tasks in
 flight, because the deliverables would be incomplete.
 
-An assembler that finishes with an **empty** assembly (a negative control, or
-too few reads) isn't a failure: the sample is set aside with a warning before
+An assembler that finishes with an **empty** assembly (too few reads) isn't a failure: the sample is set aside with a warning before
 assembly QC, and its row in `assembly_summary.tsv` shows zero contigs and zero
 length (everything else `NA`).
 

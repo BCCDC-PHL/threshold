@@ -20,6 +20,7 @@ nextflow_function {
                     ['proj_a', [], [], [], [], 'sylph_expected_pct', [], 0, [], [], []],
                     ['proj_a', 'Escherichia coli', [], [], 'illumina', 'assembly_n_contigs', [], [], 200, 500, 'lab'],
                     ['proj_a', [], 'positive', [], [], 'assembly_gc_pct', [], [], [], [], []],
+                    ['proj_a', [], 'negative', [], [], 'trimmed_bases', [], [], 50000, 500000, 'lab'],
                 ]
                 """
             }
@@ -46,6 +47,8 @@ nextflow_function {
                     ['proj_a', [], [], [], [], 'assembly_n_contigs', [], [], 500, 200, []],
                     ['proj_b', [], [], [], [], 'assembly_gc_pct', 40, [], [], [], []],
                     ['proj_b', [], [], [], [], 'assembly_gc_pct', 50, [], [], [], []],
+                    ['proj_a', [], [], [], [], 'trimmed_bases', [], [], 50000, 500000, []],
+                    ['proj_a', 'Escherichia coli', 'negative', [], [], 'trimmed_bases', [], [], 50000, 500000, []],
                 ]
                 """
             }
@@ -58,6 +61,8 @@ nextflow_function {
                 "rule 2 (kraken2_expected_pct) can only have a fail_below: the least that's needed for the species check",
                 "rule 3 (assembly_n50_bp) would never warn: its warn_below is lower than its fail_below",
                 "rule 4 (assembly_n_contigs) would never warn: its warn_above is higher than its fail_above",
+                "rule 7 (trimmed_bases) has to be for negative controls: put negative in its control column",
+                "rule 8 (trimmed_bases) can't be for a species: it's checked whatever was found",
                 "rules 5 and 6 are for the same metric (assembly_gc_pct) and samples",
             ]
             assert function.result.warnings == ["--qc_rules has rules for project(s) with no samples in this samplesheet: proj_b"]

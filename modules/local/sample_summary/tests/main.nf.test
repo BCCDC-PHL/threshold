@@ -25,6 +25,7 @@ nextflow_process {
                 input[4] = []
                 input[5] = []
                 input[6] = []
+                input[7] = []
                 """
             }
         }
@@ -68,6 +69,36 @@ nextflow_process {
             assert tally_lines.contains('illumina\tkraken2\t5\t2\t1\t2\t0\t0\t0.400')
             assert tally_lines.contains('nanopore\tsylph\t2\t2\t0\t0\t0\t0\t1.000')
             assert tally_lines.contains('nanopore\tkraken2\t2\t0\t0\t0\t1\t1\t0.000')
+        }
+    }
+
+    test("sample QC is only for negative controls, and goes by the trimmed bases") {
+
+        when {
+            process {
+                """
+                input[0] = channel.of('sample\\tplatform\\tsample_type\\tsamplesheet_expected_taxid\\tproject_id\\ttags\\tcontrol', 'clean\\tillumina\\tisolate\\tNA\\tproject_a\\tNA\\tnegative', 'full\\tillumina\\tisolate\\tNA\\tproject_a\\tNA\\tnegative', 'unmeasured\\tillumina\\tisolate\\tNA\\tproject_a\\tNA\\tnegative', 'ordinary\\tillumina\\tisolate\\tNA\\tproject_a\\tNA\\tNA').collectFile(name: 'samples.tsv', newLine: true, sort: false)
+                input[1] = []
+                input[2] = []
+                input[3] = []
+                input[4] = []
+                input[5] = channel.of('sample\\traw_bases\\ttrimmed_bases\\tclean_bases', 'clean\\t9000000\\t5000\\t4000', 'full\\t9000000\\t8000000\\t1000', 'ordinary\\t9000000\\t8000000\\t8000000').collectFile(name: 'depth.tsv', newLine: true, sort: false)
+                input[6] = []
+                input[7] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def lines = path(process.out.summary.get(0)).readLines().collect { line -> line.split(',') as List }
+            def results = lines.drop(1).collectEntries { row -> [(row[0]): [row[lines[0].indexOf('sample_qc')], row[lines[0].indexOf('sample_qc_reasons')]]] }
+            assert results == [
+                clean:      ['PASS', 'trimmed_bases 5000 <= 100000'],
+                full:       ['FAIL', 'trimmed_bases 8000000 > 1000000'],   // almost all host reads
+                unmeasured: ['NA', 'NA'],
+                ordinary:   ['NA', 'NA'],
+            ]
         }
     }
 }

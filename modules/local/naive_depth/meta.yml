@@ -39,7 +39,7 @@ output:
           description: Groovy Map containing sample information
       - "*.naive_depth.tsv":
           type: file
-          description: Header + one row - sample, platform, raw_bases, clean_bases, naive_target_size_bp, naive_target_size_source, naive_raw_depth_x, naive_clean_depth_x, fastp_duplication_pct. Read it by column name
+          description: Header + one row - sample, platform, raw_bases, trimmed_bases, clean_bases, naive_target_size_bp, naive_target_size_source, naive_raw_depth_x, naive_clean_depth_x, fastp_duplication_pct. Read it by column name
           pattern: "*.naive_depth.tsv"
 
 authors:

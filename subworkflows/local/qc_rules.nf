@@ -1,6 +1,6 @@
 //
 // QC rules (assets/qc_rules.csv, and the user's own in --qc_rules): the cutoffs for
-// the species check and assembly QC, for all samples or for some of them.
+// the species check, assembly QC and sample QC, for all samples or for some of them.
 // bin/qc_rules.py chooses the ones for each sample. These functions check the user's
 // file at startup, once it fits assets/schema_qc_rules.json.
 //
@@ -20,6 +20,7 @@ def qcRulesProblems(List sample_metas, List rows) {
     def species_check = ['sylph_expected_pct', 'kraken2_expected_pct', 'kraken2_classified_pct']
     // An empty value is [] or null
     def rules = rows.collect { row -> [columns, row].transpose().collectEntries { column, value -> [(column): value == [] ? null : value] } }
+    def sample_qc = ['trimmed_bases']
     def errors = []
     rules.eachWithIndex { rule, i ->
         def name = "rule ${i + 1} (${rule.metric})"
@@ -29,6 +30,16 @@ def qcRulesProblems(List sample_metas, List rows) {
             }
             if ([rule.warn_below, rule.warn_above, rule.fail_above].any { cutoff -> cutoff != null }) {
                 errors << "${name} can only have a fail_below: the least that's needed for the species check".toString()
+            }
+        }
+        // Without this, a project's rule for all of its samples would replace the default
+        // for negative controls.
+        if (rule.metric in sample_qc) {
+            if (rule.control != 'negative') {
+                errors << "${name} has to be for negative controls: put negative in its control column".toString()
+            }
+            if (rule.species) {
+                errors << "${name} can't be for a species: it's checked whatever was found".toString()
             }
         }
         if (rule.warn_below != null && rule.fail_below != null && rule.warn_below < rule.fail_below) {
