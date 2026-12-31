@@ -265,8 +265,8 @@ want exactly one), and thresholds for whichever species happens to win.
 
 ```csv
 group_name,taxid,taxon_name,treated_as_taxid_for_qc
-E. coli / Shigella,562,Escherichia coli,562
-E. coli / Shigella,620,Shigella,562
+E. coli/Shigella,562,Escherichia coli,562
+E. coli/Shigella,620,Shigella,562
 ```
 
 | Column                    | Meaning                                                                                                                                                                                                                                             |

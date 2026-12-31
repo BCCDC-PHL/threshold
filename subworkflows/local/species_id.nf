@@ -161,7 +161,7 @@ workflow SPECIES_ID {
             .map { _id, meta, profile, kraken2_reports, bracken_reports -> tuple(meta + [species_id_method: resolveSpeciesIdMethod(meta, project_methods)], profile, kraken2_reports, bracken_reports ?: []) }
 
         def ch_project_taxids = params.project_expected_taxids ? file(params.project_expected_taxids, checkIfExists: true) : []
-        // Taxa to pool as one species (E. coli / Shigella): the bundled table, or
+        // Taxa to pool as one species (E. coli/Shigella): the bundled table, or
         // --species_groups in its place.
         def ch_species_groups = channel.value(file(params.species_groups ?: "${projectDir}/assets/species_groups.csv", checkIfExists: true))
         def ch_qc_rules = channel.value(qcRulesFiles("${projectDir}/assets/qc_rules.csv", params.qc_rules))

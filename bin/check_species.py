@@ -632,7 +632,7 @@ def main():
     ap.add_argument("--kraken2-min-expected-pct", type=float, help="match needs at least this %% of the classified reads in the expected taxa (default: any)")
     ap.add_argument("--kraken2-min-classified-pct", type=float, help="below this %% of all reads classified, no match/mixed/mismatch call is made (low_classified; default: always make one)")
     ap.add_argument("--manifest", default=None, help="species_db manifest.csv (accession -> taxid/species_taxid/species_name); required with --expected-taxid")
-    ap.add_argument("--species-groups", default=None, help="CSV of group_name,taxid,taxon_name,treated_as_taxid_for_qc: taxa to pool and treat as one species (E. coli / Shigella)")
+    ap.add_argument("--species-groups", default=None, help="CSV of group_name,taxid,taxon_name,treated_as_taxid_for_qc: taxa to pool and treat as one species (E. coli/Shigella)")
     ap.add_argument("--taxa", default=None, help="what the NCBI taxonomy says about the expected taxa and the groups' members, from lookup_taxa.py")
     ap.add_argument("--pooled-profile-out", default=None, help="write the sylph profile with each pool of hits as one row (for speccheck)")
     ap.add_argument("profile", help="sylph profile TSV for this sample")

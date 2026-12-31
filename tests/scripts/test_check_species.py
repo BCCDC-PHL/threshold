@@ -133,7 +133,7 @@ class TestSpeciesIdMethod(unittest.TestCase):
 
     def test_everything_within_a_group_is_in_it(self):
         columns = ("species_verdict", "species_top_name", "species_group", "species_top_canonical_name", "species_top_canonical_taxid", "species_top_taxid")
-        group = ("E. coli / Shigella", "Escherichia coli", "562")
+        group = ("E. coli/Shigella", "Escherichia coli", "562")
         manifest = "GCF_000000003.1,623,623,Shigella flexneri,2;543;620;623\nGCF_000000004.1,573,573,Klebsiella pneumoniae,2;543;570;573\n"
         flexneri = SYLPH_HEADER + "s\tGCF_000000003.1.fasta\t100\t90\t99.1\tNC_3\n"
         klebsiella = SYLPH_HEADER + "s\tGCF_000000004.1.fasta\t100\t90\t99.1\tNC_4\n"

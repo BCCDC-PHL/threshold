@@ -12,7 +12,7 @@ process SPECIES_CHECK {
     path  manifest, stageAs: 'manifest.csv?'   // accession,...,taxid,species_taxid,species_name[,lineage_taxids] - required when there are expected taxa
     path  project_taxids, stageAs: 'project_expected_taxids.csv?'   // optional: project_id,expected_taxid (one-to-many)
     path  qc_rules, stageAs: 'qc_rules/?/*'                         // the cutoffs: QC rules files, the ones that take precedence last
-    path  species_groups, stageAs: 'species_groups.csv?'           // optional: group_name,taxid,taxon_name,treated_as_taxid_for_qc - taxa to pool as one species (E. coli / Shigella)
+    path  species_groups, stageAs: 'species_groups.csv?'           // optional: group_name,taxid,taxon_name,treated_as_taxid_for_qc - taxa to pool as one species (E. coli/Shigella)
     path  taxa, stageAs: 'taxa.tsv?'                               // what the NCBI taxonomy says about the expected taxa and the groups' members (LOOKUP_TAXA)
 
     output:
