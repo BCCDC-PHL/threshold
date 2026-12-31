@@ -171,8 +171,8 @@ almost nothing from ~1.5kb of one gene, so any hit would be noise), then
 `expected_taxid` is an NCBI taxid only - names were dropped because they
 drift (NCBI now calls SARS-CoV-2's species "Betacoronavirus pandemicum") and
 are ambiguous. A hit matches if the expected taxid is its `taxid`, its
-`species_taxid`, or any ancestor in the manifest's `lineage_taxids` (built
-from NCBI's taxonomy dump - `scripts/add_lineage_to_manifest.py`), so it
+`species_taxid`, or any ancestor in NCBI's taxonomy (`--taxdump`, looked up once
+per run by `bin/lookup_taxa.py`), so it
 works at any rank: strain (`511145`), species (`562`), genus, family (`543`,
 Enterobacteriaceae). Samples without their own `expected_taxid` use their
 project's taxids from `--project_expected_taxids` (one-to-many); with several,

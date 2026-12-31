@@ -61,6 +61,7 @@ nextflow run BCCDC-PHL/threshold \
    --input samplesheet.csv \
    --sylph_db <db.syldb> \
    --species_id_manifest <manifest.csv> \
+   --taxdump <ncbi_taxdump_directory> \
    --dehost_reference <host.fasta> \
    --outdir <OUTDIR>
 ```

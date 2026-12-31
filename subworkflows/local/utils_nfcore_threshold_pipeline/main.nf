@@ -120,6 +120,11 @@ workflow PIPELINE_INITIALISATION {
 
     def samplesheet_rows = samplesheetToList(input, "${projectDir}/assets/schema_input.json")
 
+    // The species check looks up its taxa in NCBI's taxonomy.
+    if (!params.skip_species_id && !params.taxdump) {
+        error("--taxdump was not set. The species check needs a directory with NCBI's taxonomy, the unpacked contents of https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdump.tar.gz. See docs/usage.md#ncbi-taxonomy.")
+    }
+
     // expected_taxid can only be checked via the species-ID manifest
     // (accession -> taxid): sylph's own output has no taxonomy. Fail up
     // front rather than partway through the run.

@@ -27,6 +27,7 @@ nextflow_process {
                 input[2] = []
                 input[3] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
                 input[4] = file("\${projectDir}/tests/data/species_groups/species_groups.csv", checkIfExists: true)
+                input[5] = file("\${projectDir}/tests/data/species_groups/taxa.tsv", checkIfExists: true)
                 """
             }
         }
@@ -39,14 +40,14 @@ nextflow_process {
             assert cols.sylph_top_species_name == 'Shigella flexneri'       // the pool's best hit, reported truthfully
             assert cols.sylph_n_hits == '2'                       // two sylph hits...
             assert cols.sylph_top_sequence_abundance_pct == '100'                    // ...pooled to the whole sample
-            assert cols.species_group == 'escherichia_shigella'
+            assert cols.species_group == 'E. coli / Shigella'
             assert cols.species_group_canonical_name == 'Escherichia coli'       // what speccheck and BUSCO use
             assert cols.species_group_n_hits == '2'
 
             // speccheck gets ONE genome, named as the canonical species
             def pooled = file(process.out.pooled_profile.get(0).get(1).toString()).readLines()
             assert pooled.size() == 2                   // header + one row
-            assert pooled[1].contains('Escherichia coli [escherichia_shigella pooled')
+            assert pooled[1].contains('Escherichia coli [E. coli / Shigella pooled')
         }
     }
 
@@ -65,6 +66,7 @@ nextflow_process {
                 input[2] = []
                 input[3] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
                 input[4] = []
+                input[5] = []
                 """
             }
         }
@@ -94,6 +96,7 @@ nextflow_process {
                 input[2] = []
                 input[3] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
                 input[4] = file("\${projectDir}/tests/data/species_groups/species_groups.csv", checkIfExists: true)
+                input[5] = file("\${projectDir}/tests/data/species_groups/taxa.tsv", checkIfExists: true)
                 """
             }
         }
@@ -126,6 +129,7 @@ nextflow_process {
                 input[2] = []
                 input[3] = [file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true), file("\${projectDir}/tests/data/qc_rules.csv", checkIfExists: true)]
                 input[4] = file("\${projectDir}/tests/data/species_groups/species_groups.csv", checkIfExists: true)
+                input[5] = file("\${projectDir}/tests/data/species_groups/taxa.tsv", checkIfExists: true)
                 """
             }
         }
@@ -158,6 +162,7 @@ nextflow_process {
                 input[2] = []
                 input[3] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
                 input[4] = []
+                input[5] = []
                 """
             }
         }
@@ -191,6 +196,7 @@ nextflow_process {
                 input[2] = []
                 input[3] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
                 input[4] = []
+                input[5] = []
                 """
             }
         }
@@ -221,6 +227,7 @@ nextflow_process {
                 input[2] = []
                 input[3] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
                 input[4] = []
+                input[5] = []
                 """
             }
         }

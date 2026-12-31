@@ -1,7 +1,3 @@
-group,taxid,species_name
-escherichia_shigella,562,Escherichia coli
-escherichia_shigella,620,
-escherichia_shigella,621,
-escherichia_shigella,622,
-escherichia_shigella,623,
-escherichia_shigella,624,
+group_name,taxid,taxon_name,treated_as_taxid_for_qc
+E. coli / Shigella,562,Escherichia coli,562
+E. coli / Shigella,620,Shigella,562

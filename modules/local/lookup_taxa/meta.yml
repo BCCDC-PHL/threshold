@@ -1,0 +1,48 @@
+name: "lookup_taxa"
+description: Look up a run's expected taxa and species group members in NCBI's taxonomy, and add each genome's lineage to the species-ID manifest
+keywords:
+  - taxonomy
+  - ncbi
+  - species identification
+tools:
+  - "python":
+      description: Reads the taxonomy's nodes.dmp, names.dmp and merged.dmp
+      homepage: https://www.python.org/
+      licence: ["PSF"]
+
+input:
+  - - taxdump_name:
+        type: string
+        description: Name of the taxonomy's directory, for the task's tag
+    - dmp_files:
+        type: file
+        description: nodes.dmp, names.dmp and merged.dmp from NCBI's taxdump.tar.gz or new_taxdump.tar.gz
+        pattern: "*.dmp"
+  - - expected_taxids:
+        type: list
+        description: The taxids that the run's samples and their projects expect
+  - - species_groups:
+        type: file
+        description: CSV of group_name,taxid,taxon_name,treated_as_taxid_for_qc
+        pattern: "*.csv"
+  - - manifest:
+        type: file
+        description: Optional species-ID manifest (accession, taxid, species_taxid, ...)
+        pattern: "*.csv"
+
+output:
+  - taxa:
+      - "taxa.tsv":
+          type: file
+          description: Each taxid's current taxid, name, rank, lineage, and the taxids that were merged into it
+          pattern: "taxa.tsv"
+  - manifest:
+      - "manifest_with_lineages.csv":
+          type: file
+          description: The manifest, with lineage_taxids from the taxonomy
+          pattern: "manifest_with_lineages.csv"
+
+authors:
+  - "@dfornika"
+maintainers:
+  - "@dfornika"

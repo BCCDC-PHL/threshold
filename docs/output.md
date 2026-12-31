@@ -213,7 +213,7 @@ kraken2, if run) found with the taxa the sample should be.
 | Column                   | Meaning                                                                                                                                                                              |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `expected_taxids`        | The NCBI taxids the sample was checked against, `;`-separated: its own `expected_taxid` if the samplesheet gave one, else its project's (`--project_expected_taxids`). `NA` if none. |
-| `expected_taxa_names`    | Their names, in the same order: from the kraken2 report, else the sylph manifest. A taxid is given as it is if neither has it.                                                       |
+| `expected_taxa_names`    | Their names in NCBI's taxonomy (`--taxdump`), in the same order.                                                                                                                     |
 | `expected_taxids_source` | Where they came from: `sample`, `project` or `NA`.                                                                                                                                   |
 
 **Result**, from the tool that decides for the sample ([how it's chosen](usage.md#which-tool-decides))
@@ -271,11 +271,11 @@ In `<id>.<db>.bracken.tsv`, `fraction_total_reads` is a share of **all** reads, 
 
 **Species group** (E. coli and _Shigella_ and the like; see [species groups](usage.md#species-groups))
 
-| Column                         | Meaning                                                                          |
-| ------------------------------ | -------------------------------------------------------------------------------- |
-| `species_group`                | The group the top hit belongs to, or `NA`.                                       |
-| `species_group_canonical_name` | The group's canonical species (e.g. _Escherichia coli_), or `NA`.                |
-| `species_group_n_hits`         | How many sylph hits were pooled (`0` when there is no hit, `1` outside a group). |
+| Column                         | Meaning                                                                             |
+| ------------------------------ | ----------------------------------------------------------------------------------- |
+| `species_group`                | The group that the top species (`species_top_name`) is in, or `NA`.                 |
+| `species_group_canonical_name` | The species that the group is treated as for QC (e.g. _Escherichia coli_), or `NA`. |
+| `species_group_n_hits`         | How many sylph hits were pooled (`0` when there is no hit, `1` outside a group).    |
 
 The summary has all of the above except `kraken2_matched_taxid`,
 `kraken2_best_db`, `species_top_canonical_name`, `species_group_canonical_name` and

@@ -12,6 +12,8 @@
 //   Species groups (--species_groups, default assets/species_groups.csv): taxa
 //            sylph can't tell apart, such as E. coli and Shigella, are pooled
 //            by SPECIES_CHECK into one species (see bin/check_species.py).
+//   Taxonomy (--taxdump): LOOKUP_TAXA looks up the run's expected taxa and the
+//            groups' members in NCBI's taxonomy, once for the whole run.
 //   sylph    always runs (it names the genome, which reference selection uses).
 //            All of a sample's databases go to one sylph call, so the profile
 //            is a single joint one across databases.
@@ -33,6 +35,7 @@
 include { SYLPH_PROFILE } from '../../modules/nf-core/sylph/profile/main'
 include { KRAKEN2_KRAKEN2 } from '../../modules/nf-core/kraken2/kraken2/main'
 include { BRACKEN } from '../../modules/local/bracken/main'
+include { LOOKUP_TAXA } from '../../modules/local/lookup_taxa/main'
 include { SPECIES_CHECK } from '../../modules/local/species_check/main'
 include { samplesheetToList } from 'plugin/nf-schema'
 include { parseProjectDbs } from './project_dbs'
@@ -45,6 +48,7 @@ include { resolveSpeciesIdMethod } from './species_id_method'
 workflow SPECIES_ID {
 
     take:
+    ch_samplesheet          // tuple(meta, reads) - every sample in the run, for their expected taxa
     ch_clean_reads          // tuple(meta, reads)
     ch_fastp_json           // tuple(meta, json) - fastp report on the clean Illumina reads, for their length
     ch_species_id_manifest  // path (or []) - accession -> organism/taxonomy CSV
@@ -159,8 +163,22 @@ workflow SPECIES_ID {
         // Taxa to pool as one species (E. coli / Shigella): the bundled table, or
         // --species_groups in its place.
         def ch_species_groups = channel.value(file(params.species_groups ?: "${projectDir}/assets/species_groups.csv", checkIfExists: true))
+        // Everything that the samples may be checked against. From the samplesheet and
+        // not from the reads that are ready, so that a mistake stops the run early.
+        def project_taxids = params.project_expected_taxids ? samplesheetToList(params.project_expected_taxids, "${projectDir}/assets/schema_project_expected_taxids.json") : []
+        def ch_expected_taxids = ch_samplesheet
+            .map { meta, _reads -> meta }
+            .toList()
+            .map { metas ->
+                def projects = metas.collect { meta -> meta.project_id?.toString() }
+                def taxids = metas.collect { meta -> meta.expected_taxid } + project_taxids.findAll { row -> row[0].toString() in projects }.collect { row -> row[1] }
+                taxids.findAll { taxid -> taxid }.collect { taxid -> taxid.toString() }.unique().sort()
+            }
+        def ch_taxdump = channel.value(tuple(file(params.taxdump).name, ['nodes.dmp', 'names.dmp', 'merged.dmp'].collect { name -> file("${params.taxdump}/${name}", checkIfExists: true) }))
+        def lookup_out = LOOKUP_TAXA(ch_taxdump, ch_expected_taxids, ch_species_groups, ch_species_id_manifest)
+        def ch_manifest = ch_species_id_manifest ? lookup_out.manifest : []
         def ch_qc_rules = channel.value(qcRulesFiles("${projectDir}/assets/qc_rules.csv", params.qc_rules))
-        def species_check_out = SPECIES_CHECK(ch_check_in, ch_species_id_manifest, ch_project_taxids, ch_qc_rules, ch_species_groups)
+        def species_check_out = SPECIES_CHECK(ch_check_in, ch_manifest, ch_project_taxids, ch_qc_rules, ch_species_groups, lookup_out.taxa)
         ch_species_check = species_check_out.result
         ch_sylph_pooled = species_check_out.pooled_profile
 

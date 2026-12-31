@@ -28,6 +28,14 @@ input:
         type: file
         description: QC rules files with the cutoffs, the ones that take precedence last (assets/qc_rules.csv, and the user's own)
         pattern: "*.csv"
+  - - species_groups:
+        type: file
+        description: Optional CSV of group_name,taxid,taxon_name,treated_as_taxid_for_qc, the taxa to pool as one species
+        pattern: "*.csv"
+  - - taxa:
+        type: file
+        description: The expected taxa and the groups' members in NCBI's taxonomy, from LOOKUP_TAXA
+        pattern: "*.tsv"
 
 output:
   - result:

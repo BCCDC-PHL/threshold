@@ -11,6 +11,8 @@ import unittest
 
 REPO = os.path.join(os.path.dirname(__file__), "..", "..")
 SCRIPT = os.path.join(REPO, "bin", "check_species.py")
+LOOKUP = os.path.join(REPO, "bin", "lookup_taxa.py")
+GROUPS = os.path.join(REPO, "assets", "species_groups.csv")
 SYLPH_HEADER = "Sample_file\tGenome_file\tTaxonomic_abundance\tSequence_abundance\tAdjusted_ANI\tContig_name\n"
 SYLPH_AVIUM = SYLPH_HEADER + "s\tGCF_000000001.1.fasta\t100\t88.5\t99.1\tNC_1\n"
 MANIFEST = "accession,taxid,species_taxid,species_name,lineage_taxids\nGCF_000000001.1,1764,1764,Mycobacterium avium,2;1762;1763\n"
@@ -38,7 +40,7 @@ def default_minimums(sample_type):
 
 
 class TestSpeciesIdMethod(unittest.TestCase):
-    def check(self, method, sylph=SYLPH_HEADER, kraken2=KRAKEN2, bracken=None, expected="1762", groups=False, columns=RESULT, sample_type="amplicon_targeted", extra_manifest="", options=()):
+    def check(self, method, sylph=SYLPH_HEADER, kraken2=KRAKEN2, bracken=None, expected="1762", groups=False, columns=RESULT, sample_type="amplicon_targeted", extra_manifest="", options=(), taxonomy=True):
         with tempfile.TemporaryDirectory() as d:
             def write(name, text):
                 path = os.path.join(d, name)
@@ -56,7 +58,12 @@ class TestSpeciesIdMethod(unittest.TestCase):
             if bracken:
                 command += ["--bracken-report", write("S1.db.bracken.report.txt", bracken)]
             if groups:
-                command += ["--species-groups", os.path.join(REPO, "assets", "species_groups.csv")]
+                command += ["--species-groups", GROUPS]
+            if taxonomy:
+                taxa = os.path.join(d, "taxa.tsv")
+                subprocess.run([sys.executable, LOOKUP, "--taxdump", os.path.join(REPO, "tests", "data", "taxdump"), "--species-groups", GROUPS, "--taxa-out", taxa,
+                                "--expected-taxids", *([expected] if expected else [])], check=True)
+                command += ["--taxa", taxa]
             out = subprocess.run(command + [write("profile.tsv", sylph)], capture_output=True, text=True, check=True).stdout
         row = next(csv.DictReader(io.StringIO(out), delimiter="\t"))
         return tuple(row[c] for c in columns)
@@ -86,8 +93,8 @@ class TestSpeciesIdMethod(unittest.TestCase):
         def names(**kwargs):
             return self.check("kraken2", columns=("expected_taxa_names",), **kwargs)[0]
         self.assertEqual(names(), "Mycobacteriaceae")
-        self.assertEqual(names(expected="1764", kraken2=None), "Mycobacterium avium")   # from the manifest
-        self.assertEqual(names(expected="9606"), "9606")                                # not in either
+        self.assertEqual(names(expected="624"), "Shigella sonnei")
+        self.assertEqual(names(expected="9606", taxonomy=False), "9606")
         self.assertEqual(names(expected=None), "NA")
 
     def test_minimums_that_applied_are_reported(self):
@@ -110,7 +117,7 @@ class TestSpeciesIdMethod(unittest.TestCase):
         def kraken2(avium, rothia, expected="1762"):
             text = report(0, (0, avium + rothia, "R", 1, "root"), (1, avium, "F", 1762, "Mycobacteriaceae"), (2, avium, "S", 1764, "Mycobacterium avium"),
                           (3, avium // 2, "S1", 1770, "Mycobacterium avium subsp. paratuberculosis"), (1, rothia, "S", 43675, "Rothia mucilaginosa"))
-            return self.check("kraken2", kraken2=text, expected=expected, columns=("species_verdict", "kraken2_expected_pct"))
+            return self.check("kraken2", kraken2=text, expected=expected, columns=("species_verdict", "kraken2_expected_pct"), taxonomy=False)
         self.assertEqual(kraken2(70, 30), ("match", "70"))
         self.assertEqual(kraken2(60, 40), ("mixed", "60"))
         self.assertEqual(kraken2(40, 60), ("mismatch", "40"))
@@ -123,6 +130,22 @@ class TestSpeciesIdMethod(unittest.TestCase):
         kraken2 = report(0, (0, 100, "R", 1, "root"), (1, 40, "S", 573, "Klebsiella pneumoniae"), (1, 35, "S", 562, "Escherichia coli"),
                          (1, 25, "G", 620, "Shigella"), (2, 25, "S", 1813821, "Shigella sp. X"))
         self.assertEqual(self.check("kraken2", kraken2=kraken2, expected="562", groups=True)[2:], ("Escherichia coli", "60"))
+
+    def test_everything_within_a_group_is_in_it(self):
+        columns = ("species_verdict", "species_top_name", "species_group", "species_top_canonical_name")
+        group = ("E. coli / Shigella", "Escherichia coli")
+        manifest = "GCF_000000003.1,623,623,Shigella flexneri,2;543;620;623\nGCF_000000004.1,573,573,Klebsiella pneumoniae,2;543;570;573\n"
+        flexneri = SYLPH_HEADER + "s\tGCF_000000003.1.fasta\t100\t90\t99.1\tNC_3\n"
+        klebsiella = SYLPH_HEADER + "s\tGCF_000000004.1.fasta\t100\t90\t99.1\tNC_4\n"
+        kraken2 = report(0, (0, 100, "R", 1, "root"), (1, 100, "G", 620, "Shigella"), (2, 100, "S", 624, "Shigella sonnei"))
+        # a genus, species of either genus, a strain, and a taxid that was merged into E. coli
+        for expected in ("620", "624", "562", "83334", "662101"):
+            with self.subTest(expected=expected):
+                sylph = {"sylph": flexneri, "extra_manifest": manifest, "expected": expected, "groups": True, "columns": columns, "kraken2": kraken2}
+                self.assertEqual(self.check("sylph", **sylph), ("match", "Shigella flexneri", *group))
+                self.assertEqual(self.check("sylph", **{**sylph, "sylph": klebsiella}), ("mismatch", "Klebsiella pneumoniae", "NA", "NA"))
+                # the group is the top species' by the tool that decides
+                self.assertEqual(self.check("kraken2", **{**sylph, "sylph": klebsiella}), ("match", "Shigella sonnei", *group))
 
 
 if __name__ == "__main__":

@@ -62,7 +62,7 @@ workflow THRESHOLD {
     // expected_taxid - catches sample swaps / contamination / mislabelling.
     //
     def ch_species_id_manifest = params.species_id_manifest ? file(params.species_id_manifest, checkIfExists: true) : []
-    def species_id_out = SPECIES_ID(ch_clean_reads, read_qc_and_dehosting_out.fastp_json, ch_species_id_manifest, outdir)
+    def species_id_out = SPECIES_ID(ch_samplesheet, ch_clean_reads, read_qc_and_dehosting_out.fastp_json, ch_species_id_manifest, outdir)
     ch_multiqc_files = ch_multiqc_files.mix(species_id_out.multiqc_files)
 
     //
