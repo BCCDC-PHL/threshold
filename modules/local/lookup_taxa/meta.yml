@@ -25,6 +25,14 @@ input:
         type: file
         description: CSV of group_name,taxid,taxon_name,treated_as_taxid_for_qc
         pattern: "*.csv"
+  - - qc_rules:
+        type: file
+        description: QC rules files, for the species that they're for
+        pattern: "*.csv"
+  - - criteria:
+        type: file
+        description: The published criteria for each species (assets/speccheck_criteria.csv)
+        pattern: "*.csv"
   - - manifest:
         type: file
         description: Optional species-ID manifest (accession, taxid, species_taxid, ...)

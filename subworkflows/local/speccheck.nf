@@ -20,14 +20,15 @@
 // the thresholds are assembly thresholds, and an isolate whose assembly
 // failed shouldn't get a speccheck PASS from read-level checks alone.
 //
-// Species: the NCBI species name from SPECIES_CHECK (by the tool that decides
+// Species: the one from SPECIES_CHECK (by the tool that decides
 // for the sample, see species_id_method.nf), only when it agrees with
 // the samplesheet (`match`, or `mixed`: the right species, but with others) or
 // there was nothing to check against (`not_checked`). For `mismatch` / `unresolved` / `no_hit` the species is in
 // doubt, so the sample is skipped with a warning rather than checked against
 // possibly the wrong species' thresholds.
 //
-// Thresholds: the published ones for the species (assets/speccheck_criteria.csv),
+// Thresholds: the published ones for the species (assets/speccheck_criteria.csv), by its
+// NCBI taxid, as species get renamed,
 // except for metrics that have a QC rule for the sample (assets/qc_rules.csv, and the
 // user's own in --qc_rules). summary/stage_tables/speccheck_checks.tsv has the ones that
 // were used for each sample.
@@ -38,7 +39,7 @@
 
 include { SPECCHECK_COLLECT } from '../../modules/local/speccheck_collect/main'
 include { SPECCHECK_SUMMARY } from '../../modules/local/speccheck_summary/main'
-include { checkedOrganism ; parseSpeciesCheck ; speciesCheckConsistent } from './species_check_table'
+include { checkedOrganism ; checkedOrganismTaxid ; parseSpeciesCheck ; speciesCheckConsistent } from './species_check_table'
 include { qcRulesFiles } from './qc_rules'
 
 workflow SPECCHECK {
@@ -51,6 +52,7 @@ workflow SPECCHECK {
     ch_sylph_profile    // tuple(meta, profile.tsv) - from SPECIES_ID (SPECIES_ID.sylph_pooled: same-group hits as one row)
     ch_fastp_json       // tuple(meta, json) - from READ_QC_AND_DEHOSTING (Illumina only)
     ch_depth            // tuple(meta, depth.tsv) - GHRU-style depth table from ALIGNMENT_QC (isolates with a reference)
+    ch_taxa             // path (or []) - from SPECIES_ID, for taxids that NCBI merged
     outdir              // val - base output directory
 
     main:
@@ -59,13 +61,13 @@ workflow SPECCHECK {
     def ch_results = channel.empty()
 
     if (!params.skip_speccheck) {
-        // [id, [name: species name or null, verdict: species-check verdict]] -
+        // [id, [name: species name or null, taxid: its taxid or null, verdict: species-check verdict]] -
         // one value per joined channel, so remainder joins pad predictably.
         def ch_organism = ch_species_check.map { meta, tsv ->
             def row = parseSpeciesCheck(tsv.text)
             def organism = checkedOrganism(row)
             def usable = speciesCheckConsistent(row) && organism
-            tuple(meta.id, [name: usable ? organism : null, verdict: row.species_verdict])
+            tuple(meta.id, [name: usable ? organism : null, taxid: checkedOrganismTaxid(row), verdict: row.species_verdict])
         }
 
         // Anchor on the QUAST report (one per assembled isolate) and join
@@ -91,13 +93,14 @@ workflow SPECCHECK {
         }
 
         def ch_collect_in = ch_candidates.ready.map { _id, meta, quast, organism, sylph, fastp, checkm2, busco, depth ->
-            tuple(meta, [quast, sylph, fastp, checkm2, busco, depth].findAll { f -> f }, organism.name)
+            tuple(meta, [quast, sylph, fastp, checkm2, busco, depth].findAll { f -> f }, organism.name, organism.taxid ?: '')
         }
 
         def speccheck_collect_out = SPECCHECK_COLLECT(
             ch_collect_in,
             channel.value(file("${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)),
-            channel.value(qcRulesFiles("${projectDir}/assets/qc_rules.csv", params.qc_rules))
+            channel.value(qcRulesFiles("${projectDir}/assets/qc_rules.csv", params.qc_rules)),
+            ch_taxa
         )
         ch_results = speccheck_collect_out.result
 

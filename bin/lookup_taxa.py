@@ -6,8 +6,8 @@ Reads nodes.dmp, names.dmp and merged.dmp from --taxdump, which are in both of N
 downloads (taxdump.tar.gz and new_taxdump.tar.gz). They're too large to read again for
 every sample. Writes
 
-  --taxa-out      each expected taxid and each member of a species group, by the taxid it
-                  was given as (TAXA_FIELDS)
+  --taxa-out      each expected taxid, each member of a species group, and each species
+                  that has QC rules or criteria, by the taxid it was given as (TAXA_FIELDS)
   --manifest-out  the species-ID manifest (accession -> taxid), with every genome's
                   lineage_taxids from this taxonomy, in place of any that it had. A genome
                   whose taxid isn't in the taxonomy keeps what it had.
@@ -16,7 +16,8 @@ NCBI sometimes merges a taxid into another. Databases can be of different ages, 
 the taxa have all of their taxids: the current one, and those that were merged into it.
 
 Stops with a message if a taxid isn't in the taxonomy (a typing mistake, or newer than
-the download), or if the species groups file isn't right.
+the download), or if the species groups or QC rules files aren't right. The published
+criteria are the exception: a species of theirs that isn't in the taxonomy is left out.
 """
 
 import argparse
@@ -24,6 +25,8 @@ import csv
 import os
 import sys
 from array import array
+
+from qc_rules import read_rules
 
 NA = "NA"
 TAXA_FIELDS = ["taxid", "current_taxid", "name", "rank", "lineage_taxids", "merged_taxids"]
@@ -107,6 +110,8 @@ def main():
     ap.add_argument("--taxdump", required=True, help="directory with NCBI's nodes.dmp, names.dmp and merged.dmp")
     ap.add_argument("--expected-taxids", nargs="*", default=[], help="the taxids that the run's samples and their projects expect")
     ap.add_argument("--species-groups", help=f"CSV of {','.join(GROUP_FIELDS)}")
+    ap.add_argument("--qc-rules", nargs="*", default=[], help="QC rules files")
+    ap.add_argument("--criteria", help="the published criteria for each species")
     ap.add_argument("--manifest", help="species-ID manifest")
     ap.add_argument("--taxa-out", required=True)
     ap.add_argument("--manifest-out")
@@ -114,7 +119,7 @@ def main():
 
     wanted = {taxid: "an expected taxid of a sample or its project" for taxid in args.expected_taxids}
     problems = []
-    treated_as = set()
+    treated_as, groups = set(), {}
     if args.species_groups:
         fields, rows = read_csv(args.species_groups)
         problems += group_problems(fields, rows)
@@ -123,6 +128,10 @@ def main():
                 wanted.setdefault(row["taxid"], f"in the species group {row['group_name']}")
                 wanted.setdefault(row["treated_as_taxid_for_qc"], f"treated_as_taxid_for_qc of the species group {row['group_name']}")
                 treated_as.add(row["treated_as_taxid_for_qc"])
+                groups[row["taxid"]] = row
+    for_species = {rule["species_taxid"] for path in args.qc_rules for rule in read_rules(path) if rule["species_taxid"]}
+    for taxid in sorted(for_species):
+        wanted.setdefault(taxid, "in the QC rules")
     if problems:
         sys.exit("error: " + "\n  ".join(problems))
 
@@ -132,14 +141,29 @@ def main():
     if unknown:
         sys.exit("error: not in the NCBI taxonomy in --taxdump. Check them for mistakes, or use a newer download:\n  " + "\n  ".join(unknown))
 
+    if args.criteria:
+        for taxid in {row["species_taxid"] for row in read_csv(args.criteria)[1]} - {"all"}:
+            now = taxonomy.current(int(taxid))
+            if now:
+                current.setdefault(taxid, now)
+
     merged_into = {}
     for old, new in taxonomy.merged.items():
         merged_into.setdefault(new, []).append(old)
     names = taxonomy.names(current.values())
-    # The cutoffs for assembly QC are by species: any other rank would quietly get the general ones.
-    not_species = [f"{taxid} ({names.get(current[taxid], NA)}) is a {taxonomy.rank(current[taxid])}" for taxid in sorted(treated_as) if taxonomy.rank(current[taxid]) != "species"]
-    if not_species:
-        sys.exit("error: treated_as_taxid_for_qc in the species groups file has to be a species, but " + ", ".join(not_species))
+    # The cutoffs for assembly QC are by species: with any other rank, they would quietly not be used.
+    for what, taxids in (("treated_as_taxid_for_qc in the species groups file", treated_as), ("species_taxid in the QC rules", for_species)):
+        not_species = [f"{taxid} ({names.get(current[taxid], NA)}) is a {taxonomy.rank(current[taxid])}" for taxid in sorted(taxids) if taxonomy.rank(current[taxid]) != "species"]
+        if not_species:
+            sys.exit(f"error: {what} has to be a species, but " + ", ".join(not_species))
+    # Neither would a rule for a species that is always treated as another one
+    members = {current[taxid]: row for taxid, row in groups.items()}
+    for taxid in sorted(for_species):
+        group = next((members[ancestor] for ancestor in taxonomy.lineage(current[taxid]) if ancestor in members), None)
+        if group and current[group["treated_as_taxid_for_qc"]] != current[taxid]:
+            problems.append(f"{taxid} ({names.get(current[taxid], NA)}) is in the species group {group['group_name']}, so use {group['treated_as_taxid_for_qc']}")
+    if problems:
+        sys.exit("error: species_taxid in the QC rules would never be used:\n  " + "\n  ".join(problems))
     write(args.taxa_out, TAXA_FIELDS, [
         {
             "taxid": taxid,

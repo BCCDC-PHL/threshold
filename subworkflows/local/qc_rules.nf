@@ -16,7 +16,7 @@ def qcRulesFiles(String default_rules, own_rules) {
 // as nf-schema's samplesheetToList returns them, and `sample_metas` the samplesheet's
 // meta maps.
 def qcRulesProblems(List sample_metas, List rows) {
-    def columns = ['project_id', 'species', 'control', 'sample_type', 'platform', 'metric', 'warn_below', 'fail_below', 'warn_above', 'fail_above', 'source']
+    def columns = ['project_id', 'species_taxid', 'control', 'sample_type', 'platform', 'metric', 'warn_below', 'fail_below', 'warn_above', 'fail_above', 'source']
     def species_check = ['sylph_expected_pct', 'kraken2_expected_pct', 'kraken2_classified_pct']
     // An empty value is [] or null
     def rules = rows.collect { row -> [columns, row].transpose().collectEntries { column, value -> [(column): value == [] ? null : value] } }
@@ -25,7 +25,7 @@ def qcRulesProblems(List sample_metas, List rows) {
     rules.eachWithIndex { rule, i ->
         def name = "rule ${i + 1} (${rule.metric})"
         if (rule.metric in species_check) {
-            if (rule.species) {
+            if (rule.species_taxid) {
                 errors << "${name} can't be for a species, because it's used to check which one it is".toString()
             }
             if ([rule.warn_below, rule.warn_above, rule.fail_above].any { cutoff -> cutoff != null }) {
@@ -38,7 +38,7 @@ def qcRulesProblems(List sample_metas, List rows) {
             if (rule.control != 'negative') {
                 errors << "${name} has to be for negative controls: put negative in its control column".toString()
             }
-            if (rule.species) {
+            if (rule.species_taxid) {
                 errors << "${name} can't be for a species: it's checked whatever was found".toString()
             }
         }

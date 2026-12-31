@@ -241,13 +241,13 @@
                 "summary/stage_tables/species_check_summary.tsv"
             ],
             [
-                "sample_summary.csv:md5,e7d8f64da0013c74694f22df7dd480cb",
-                "sample_summary.csv:md5,77c4e1bb57166aa32efb4cde8017c0c9",
+                "sample_summary.csv:md5,7db95877589d7108a05015c6f8f48eda",
+                "sample_summary.csv:md5,ad28e1ae87f399a4187638bf2b462b10",
                 "SAMPLE_ONT.dehost.stats.tsv:md5,1740b940cc74ef5f2f98e383477545b6",
                 "SAMPLE_ONT.naive_depth.tsv:md5,0511faf8cafcf47a9fa40de88e9ce30e",
                 "SAMPLE_ONT.fastplong.json:md5,142166c0adc26a273717a11c4243b9f0",
                 "SAMPLE_ONT_final.fastplong.json:md5,f79ea432f4000f7c229fdb11a44ce2c1",
-                "SAMPLE_ONT.species_check.tsv:md5,2c4190e9ccc67057a5d82d5d9b1f9815",
+                "SAMPLE_ONT.species_check.tsv:md5,4902fc0df01dc3793e4ce03f6478f52d",
                 "SAMPLE_ONT.sylph_pooled.tsv:md5,444980a4b547bc42540d034f221fa837",
                 "SAMPLE_ONT.sarscov2_mini_b.kraken2.report.txt:md5,b08ec30cf9f05bd56c04d46492c2ed8d",
                 "SAMPLE_ONT.tsv:md5,444980a4b547bc42540d034f221fa837",
@@ -265,15 +265,15 @@
                 "SAMPLE_PE.naive_depth.tsv:md5,a200f5903109bd05ffe6f190317aa262",
                 "SAMPLE_PE.fastp.json:md5,04dde2d1f0d25d93ecc87de86f78b883",
                 "SAMPLE_PE_final.fastp.json:md5,d6acc452adb15cecefd53aa3b1834672",
-                "SAMPLE_PE.species_check.tsv:md5,2b744438243f6127ad648aa302f0e00d",
+                "SAMPLE_PE.species_check.tsv:md5,8b3a371f43c80ba922b6ae29005f1ec0",
                 "SAMPLE_PE.sylph_pooled.tsv:md5,444980a4b547bc42540d034f221fa837",
                 "SAMPLE_PE.sarscov2_mini.bracken.report.txt:md5,2a24c10b2a31071b5a146d1593f98697",
                 "SAMPLE_PE.sarscov2_mini.bracken.tsv:md5,4a2f54739ad4a3cb69182e9faa985979",
                 "SAMPLE_PE.sarscov2_mini.kraken2.report.txt:md5,ad2154a3e82c4f914d57dd5ba7e2a437",
                 "SAMPLE_PE.sarscov2_mini_b.kraken2.report.txt:md5,ad2154a3e82c4f914d57dd5ba7e2a437",
                 "SAMPLE_PE.tsv:md5,444980a4b547bc42540d034f221fa837",
-                "sample_summary.csv:md5,77c4e1bb57166aa32efb4cde8017c0c9",
-                "sample_summary.csv:md5,90dd9474ebb70cdd828598fa2cb464b5",
+                "sample_summary.csv:md5,ad28e1ae87f399a4187638bf2b462b10",
+                "sample_summary.csv:md5,08afb4287b8a29a1ca3b6bb9d9e22f4f",
                 "project_species_id_methods.csv:md5,633445ae4876b0aa6f58f82406509d36",
                 "sample_manifest.tsv:md5,81f1d892d469820b069149b41ab88517",
                 "bracken_db1-top-n-plot.txt:md5,c6f3a7095852bebdf2575bda8152cd2d",
@@ -298,14 +298,14 @@
                 "multiqc_general_stats.txt:md5,a5921eb40ec44db9275e0318a624c7f0",
                 "multiqc_kraken2_db1_kraken2_db1.txt:md5,e1401bd08fbba04e43d2edd7a11b1b24",
                 "multiqc_kraken2_db2_kraken2_db2.txt:md5,1ce2f85575ce3bb0e6e07adc7c9a3052",
-                "sample_summary.csv:md5,90dd9474ebb70cdd828598fa2cb464b5",
+                "sample_summary.csv:md5,08afb4287b8a29a1ca3b6bb9d9e22f4f",
                 "alignment_summary.tsv:md5,e1d44685d95a78f631284e34cc850e22",
                 "dehost_summary.tsv:md5,2abce23c97b7baaf59d886e896393d7b",
                 "depth_summary.tsv:md5,95e28b724f9ae6337d9cd39a92132781",
-                "species_check_summary.tsv:md5,77c336ad98b85a814de85cb285fc655a"
+                "species_check_summary.tsv:md5,1cb54c56a8def1ae3c1c5ce3eb0eff7d"
             ]
         ],
-        "timestamp": "2026-12-31T09:57:19.035298488",
+        "timestamp": "2026-12-31T11:01:38.616101325",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.4"

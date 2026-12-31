@@ -21,10 +21,12 @@ nextflow_process {
                 input[0] = [
                     [ id:'S1', platform:'illumina' ],
                     [file("\${data}/poor.quast.tsv", checkIfExists: true), file("\${data}/sylph.tsv", checkIfExists: true), file("\${data}/poor.checkm2_quality_report.tsv", checkIfExists: true), file("\${data}/depth.tsv", checkIfExists: true)],
-                    'Escherichia coli'
+                    'Escherichia coli',
+                    '562'
                 ]
                 input[1] = file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
                 input[2] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
+                input[3] = []
                 """
             }
         }
@@ -51,10 +53,12 @@ nextflow_process {
                 input[0] = [
                     [ id:'S1', platform:'nanopore' ],
                     [file("\${data}/poor.quast.tsv", checkIfExists: true), file("\${data}/sylph.tsv", checkIfExists: true)],
-                    'Escherichia coli'
+                    'Escherichia coli',
+                    '562'
                 ]
                 input[1] = file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
                 input[2] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
+                input[3] = []
                 """
             }
         }
@@ -63,6 +67,34 @@ nextflow_process {
             assert process.success
             def lines = path(process.out.checks.get(0).get(1)).readLines()
             assert lines.findAll { line -> line.contains('\tN50\t') } == ['S1\tQuast\tN50\t18000\t>=\tNA\t2000\tspeccheck-default\tPASS']
+        }
+    }
+
+    test("the species' taxid decides, whatever it's called") {
+
+        when {
+            process {
+                """
+                def data = "\${projectDir}/tests/data/speccheck_checks"
+                input[0] = [
+                    [ id:'S1', platform:'illumina' ],
+                    [file("\${data}/poor.quast.tsv", checkIfExists: true), file("\${data}/sylph.tsv", checkIfExists: true)],
+                    'Clostridioides difficile',
+                    '1496'
+                ]
+                input[1] = file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
+                input[2] = file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true)
+                input[3] = file("\${projectDir}/tests/data/species_groups/taxa.tsv", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def lines = path(process.out.checks.get(0).get(1)).readLines()
+            assert 'S1\tQuast\tN50\t18000\t>=\t16000\t10000\tqualibact-v1.0\tPASS' in lines
+            // sylph's file says Escherichia coli: which species it is isn't checked again here
+            assert !lines.any { line -> line.contains('species_name') }
         }
     }
 
@@ -75,10 +107,12 @@ nextflow_process {
                 input[0] = [
                     [ id:'S1', platform:'illumina', sample_type:'isolate', project_id:'project_a' ],
                     [file("\${data}/poor.quast.tsv", checkIfExists: true), file("\${data}/sylph.tsv", checkIfExists: true), file("\${data}/depth.tsv", checkIfExists: true)],
-                    'Escherichia coli'
+                    'Escherichia coli',
+                    '562'
                 ]
                 input[1] = file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
                 input[2] = [file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true), file("\${projectDir}/tests/data/qc_rules.csv", checkIfExists: true)]
+                input[3] = []
                 """
             }
         }

@@ -12,7 +12,7 @@ process SPECIES_CHECK {
     path  manifest, stageAs: 'manifest.csv?'   // accession,...,taxid,species_taxid,species_name[,lineage_taxids] - required when there are expected taxa
     path  project_taxids, stageAs: 'project_expected_taxids.csv?'   // optional: project_id,expected_taxid (one-to-many)
     path  qc_rules, stageAs: 'qc_rules/?/*'                         // the cutoffs: QC rules files, the ones that take precedence last
-    path  species_groups, stageAs: 'species_groups.csv?'           // optional: group_name,taxid,taxon_name,treated_as_taxid_for_qc - taxa to pool as one species (E. coli / Shigella)
+    path  species_groups, stageAs: 'species_groups.csv?'           // optional: group_name,taxid,taxon_name,treated_as_taxid_for_qc - taxa to pool as one species (E. coli/Shigella)
     path  taxa, stageAs: 'taxa.tsv?'                               // what the NCBI taxonomy says about the expected taxa and the groups' members (LOOKUP_TAXA)
 
     output:
@@ -62,8 +62,8 @@ process SPECIES_CHECK {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    printf 'sample\\tplatform\\tsylph_verdict\\texpected_taxids\\tsylph_top_accession\\tsylph_top_species_taxid\\tsylph_top_species_name\\tsylph_top_adjusted_ani_pct\\tsylph_top_taxonomic_abundance_pct\\tsylph_n_hits\\texpected_taxids_source\\tsylph_matched_taxid\\tsylph_top_sequence_abundance_pct\\tsylph_dbs\\tsylph_classified_pct\\tkraken2_verdict\\tkraken2_matched_taxid\\tkraken2_expected_pct\\tkraken2_classified_pct\\tkraken2_top_taxon\\tkraken2_top_pct\\tkraken2_dbs\\tkraken2_best_db\\tbracken_expected_pct\\tbracken_top_species\\tbracken_top_pct\\tspecies_group\\tspecies_group_canonical_name\\tspecies_group_n_hits\\tspecies_id_method\\tspecies_verdict\\tspecies_top_name\\tspecies_top_pct\\tspecies_top_canonical_name\\texpected_taxa_names\\tkraken2_min_expected_pct\\tkraken2_min_classified_pct\\tsylph_expected_pct\\tsylph_min_expected_pct\\n' > ${prefix}.species_check.tsv
-    printf '%s\\t%s\\tstub\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\t0\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\t0\\t%s\\tstub\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\n' "${meta.id}" "${meta.platform}" "${meta.species_id_method ?: 'sylph'}" >> ${prefix}.species_check.tsv
+    printf 'sample\\tplatform\\tsylph_verdict\\texpected_taxids\\tsylph_top_accession\\tsylph_top_species_taxid\\tsylph_top_species_name\\tsylph_top_adjusted_ani_pct\\tsylph_top_taxonomic_abundance_pct\\tsylph_n_hits\\texpected_taxids_source\\tsylph_matched_taxid\\tsylph_top_sequence_abundance_pct\\tsylph_dbs\\tsylph_classified_pct\\tkraken2_verdict\\tkraken2_matched_taxid\\tkraken2_expected_pct\\tkraken2_classified_pct\\tkraken2_top_taxon\\tkraken2_top_pct\\tkraken2_dbs\\tkraken2_best_db\\tbracken_expected_pct\\tbracken_top_species\\tbracken_top_pct\\tspecies_group\\tspecies_group_canonical_name\\tspecies_group_n_hits\\tspecies_id_method\\tspecies_verdict\\tspecies_top_name\\tspecies_top_pct\\tspecies_top_canonical_name\\tspecies_top_taxid\\tspecies_top_canonical_taxid\\texpected_taxa_names\\tkraken2_min_expected_pct\\tkraken2_min_classified_pct\\tsylph_expected_pct\\tsylph_min_expected_pct\\n' > ${prefix}.species_check.tsv
+    printf '%s\\t%s\\tstub\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\t0\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\t0\\t%s\\tstub\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\n' "${meta.id}" "${meta.platform}" "${meta.species_id_method ?: 'sylph'}" >> ${prefix}.species_check.tsv
     cp ${profile} ${prefix}.sylph_pooled.tsv
     """
 }

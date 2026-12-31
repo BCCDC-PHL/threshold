@@ -33,6 +33,7 @@ STAGE_COLUMNS = {
         "species_id_method",
         "species_verdict",
         "species_top_name",
+        "species_top_taxid",
         "species_top_pct",
         "sylph_verdict",
         "sylph_matched_taxid",

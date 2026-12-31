@@ -132,8 +132,8 @@ class TestSpeciesIdMethod(unittest.TestCase):
         self.assertEqual(self.check("kraken2", kraken2=kraken2, expected="562", groups=True)[2:], ("Escherichia coli", "60"))
 
     def test_everything_within_a_group_is_in_it(self):
-        columns = ("species_verdict", "species_top_name", "species_group", "species_top_canonical_name")
-        group = ("E. coli / Shigella", "Escherichia coli")
+        columns = ("species_verdict", "species_top_name", "species_group", "species_top_canonical_name", "species_top_canonical_taxid", "species_top_taxid")
+        group = ("E. coli/Shigella", "Escherichia coli", "562")
         manifest = "GCF_000000003.1,623,623,Shigella flexneri,2;543;620;623\nGCF_000000004.1,573,573,Klebsiella pneumoniae,2;543;570;573\n"
         flexneri = SYLPH_HEADER + "s\tGCF_000000003.1.fasta\t100\t90\t99.1\tNC_3\n"
         klebsiella = SYLPH_HEADER + "s\tGCF_000000004.1.fasta\t100\t90\t99.1\tNC_4\n"
@@ -142,10 +142,10 @@ class TestSpeciesIdMethod(unittest.TestCase):
         for expected in ("620", "624", "562", "83334", "662101"):
             with self.subTest(expected=expected):
                 sylph = {"sylph": flexneri, "extra_manifest": manifest, "expected": expected, "groups": True, "columns": columns, "kraken2": kraken2}
-                self.assertEqual(self.check("sylph", **sylph), ("match", "Shigella flexneri", *group))
-                self.assertEqual(self.check("sylph", **{**sylph, "sylph": klebsiella}), ("mismatch", "Klebsiella pneumoniae", "NA", "NA"))
+                self.assertEqual(self.check("sylph", **sylph), ("match", "Shigella flexneri", *group, "623"))
+                self.assertEqual(self.check("sylph", **{**sylph, "sylph": klebsiella}), ("mismatch", "Klebsiella pneumoniae", "NA", "NA", "NA", "573"))
                 # the group is the top species' by the tool that decides
-                self.assertEqual(self.check("kraken2", **{**sylph, "sylph": klebsiella}), ("match", "Shigella sonnei", *group))
+                self.assertEqual(self.check("kraken2", **{**sylph, "sylph": klebsiella}), ("match", "Shigella sonnei", *group, "624"))
 
 
 if __name__ == "__main__":

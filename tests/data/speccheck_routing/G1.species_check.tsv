@@ -1,0 +1,2 @@
+sample	platform	sylph_verdict	expected_taxids	species_verdict	species_top_name	species_top_canonical_name	species_top_taxid	species_top_canonical_taxid
+G1	illumina	match	620	match	Shigella flexneri	Escherichia coli	623	562

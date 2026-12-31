@@ -22,7 +22,10 @@ input:
         description: QC outputs speccheck can parse - QUAST report.tsv, sylph profile TSV, fastp JSON, CheckM2 quality report
     - organism:
         type: string
-        description: Species name (NCBI), used to select criteria rows and passed as metadata so the QualiBact compatibility check uses the right scheme
+        description: Species name, as it is in the results. Also passed as metadata so the QualiBact compatibility check uses the right scheme
+    - organism_taxid:
+        type: string
+        description: Its NCBI taxid, which the criteria and QC rules are chosen by. Empty if it isn't known, for only the general ones.
   - criteria:
       type: file
       description: The published criteria for each species (assets/speccheck_criteria.csv)
@@ -31,6 +34,10 @@ input:
       type: file
       description: QC rules files, the ones that take precedence last (assets/qc_rules.csv, and the user's own). They replace the published criteria for the same metrics.
       pattern: "*.csv"
+  - taxa:
+      type: file
+      description: Optional table from LOOKUP_TAXA, for taxids that NCBI merged into others
+      pattern: "*.tsv"
 
 output:
   - result:

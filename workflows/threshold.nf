@@ -124,6 +124,7 @@ workflow THRESHOLD {
         species_id_out.sylph_pooled,
         read_qc_and_dehosting_out.fastp_json,
         alignment_qc_out.depth,
+        species_id_out.taxa,
         outdir
     )
 

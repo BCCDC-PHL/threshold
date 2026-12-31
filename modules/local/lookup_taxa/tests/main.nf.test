@@ -18,7 +18,9 @@ nextflow_process {
                 input[0] = [ 'taxdump', ['nodes', 'names', 'merged'].collect { name -> file("\${projectDir}/tests/data/taxdump/\${name}.dmp", checkIfExists: true) } ]
                 input[1] = ['83334', '2697049']
                 input[2] = file("\${projectDir}/assets/species_groups.csv", checkIfExists: true)
-                input[3] = file("\${projectDir}/tests/data/species_groups/manifest.csv", checkIfExists: true)
+                input[3] = [file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true), file("\${projectDir}/tests/data/qc_rules.csv", checkIfExists: true)]
+                input[4] = file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
+                input[5] = file("\${projectDir}/tests/data/species_groups/manifest.csv", checkIfExists: true)
                 """
             }
         }
@@ -26,7 +28,7 @@ nextflow_process {
         then {
             assert process.success
             def taxa = file(process.out.taxa.get(0).toString()).readLines().collect { line -> line.split('\t') as List }
-            assert taxa.drop(1).collect { row -> row[0] } as Set == ['83334', '2697049', '562', '620'] as Set
+            assert taxa.collect { row -> row[0] }.containsAll(['83334', '2697049', '562', '620'])
             def manifest = file(process.out.manifest.get(0).toString()).readLines()
             assert manifest[2].startsWith('GCF_000006925.2') && manifest[2].contains(';543;620;623;')
         }
@@ -40,14 +42,16 @@ nextflow_process {
                 input[0] = [ 'taxdump', ['nodes', 'names', 'merged'].collect { name -> file("\${projectDir}/tests/data/taxdump/\${name}.dmp", checkIfExists: true) } ]
                 input[1] = []
                 input[2] = file("\${projectDir}/assets/species_groups.csv", checkIfExists: true)
-                input[3] = []
+                input[3] = [file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true), file("\${projectDir}/tests/data/qc_rules.csv", checkIfExists: true)]
+                input[4] = file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
+                input[5] = []
                 """
             }
         }
 
         then {
             assert process.success
-            assert file(process.out.taxa.get(0).toString()).readLines().size() == 3
+            assert file(process.out.taxa.get(0).toString()).readLines().any { line -> line.startsWith('620\t') }
             assert process.out.manifest == []
         }
     }
@@ -60,7 +64,9 @@ nextflow_process {
                 input[0] = [ 'taxdump', ['nodes', 'names', 'merged'].collect { name -> file("\${projectDir}/tests/data/taxdump/\${name}.dmp", checkIfExists: true) } ]
                 input[1] = ['999999999']
                 input[2] = file("\${projectDir}/assets/species_groups.csv", checkIfExists: true)
-                input[3] = []
+                input[3] = [file("\${projectDir}/assets/qc_rules.csv", checkIfExists: true), file("\${projectDir}/tests/data/qc_rules.csv", checkIfExists: true)]
+                input[4] = file("\${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true)
+                input[5] = []
                 """
             }
         }

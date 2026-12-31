@@ -218,13 +218,15 @@ kraken2, if run) found with the taxa the sample should be.
 
 **Result**, from the tool that decides for the sample ([how it's chosen](usage.md#which-tool-decides))
 
-| Column                       | Meaning                                                                                                                                                                         |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `species_id_method`          | The tool that decides: `sylph`, `kraken2` or `none`.                                                                                                                            |
-| `species_verdict`            | That tool's verdict (`sylph_verdict` or `kraken2_verdict`), or `not_checked` for `none`. For isolates, speccheck only runs if it's `match`, `mixed` or `not_checked`.           |
-| `species_top_name`           | The most abundant species: sylph's, or for `kraken2`, Bracken's if it ran, else kraken2's. The best one of the pool when in a species group.                                    |
-| `species_top_pct`            | That species' percentage of **all** reads, whichever the tool. (`kraken2_top_pct` and `bracken_top_pct` are percentages of the classified reads.) For a species group, the sum. |
-| `species_top_canonical_name` | The species speccheck and BUSCO use if it's in a species group, or `NA`.                                                                                                        |
+| Column                        | Meaning                                                                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `species_id_method`           | The tool that decides: `sylph`, `kraken2` or `none`.                                                                                                                            |
+| `species_verdict`             | That tool's verdict (`sylph_verdict` or `kraken2_verdict`), or `not_checked` for `none`. For isolates, speccheck only runs if it's `match`, `mixed` or `not_checked`.           |
+| `species_top_name`            | The most abundant species: sylph's, or for `kraken2`, Bracken's if it ran, else kraken2's. The best one of the pool when in a species group.                                    |
+| `species_top_taxid`           | That species' NCBI taxid.                                                                                                                                                       |
+| `species_top_pct`             | That species' percentage of **all** reads, whichever the tool. (`kraken2_top_pct` and `bracken_top_pct` are percentages of the classified reads.) For a species group, the sum. |
+| `species_top_canonical_name`  | The species speccheck and BUSCO use if it's in a species group, or `NA`.                                                                                                        |
+| `species_top_canonical_taxid` | That species' taxid, or `NA`.                                                                                                                                                   |
 
 **sylph**
 
@@ -278,7 +280,7 @@ In `<id>.<db>.bracken.tsv`, `fraction_total_reads` is a share of **all** reads, 
 | `species_group_n_hits`         | How many sylph hits were pooled (`0` when there is no hit, `1` outside a group).    |
 
 The summary has all of the above except `kraken2_matched_taxid`,
-`kraken2_best_db`, `species_top_canonical_name`, `species_group_canonical_name` and
+`kraken2_best_db`, `species_top_canonical_name`, `species_top_canonical_taxid`, `species_group_canonical_name` and
 `species_group_n_hits`.
 
 ### Assembly: `assembly_summary.tsv`

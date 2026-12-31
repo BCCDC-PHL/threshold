@@ -15,7 +15,7 @@ GROUPS_HEADER = "group_name,taxid,taxon_name,treated_as_taxid_for_qc\n"
 
 
 class TestLookupTaxa(unittest.TestCase):
-    def lookup(self, *taxids, groups=None, manifest=None, taxdump=TAXDUMP):
+    def lookup(self, *taxids, groups=None, manifest=None, rules=None, criteria=None, taxdump=TAXDUMP):
         """(taxa by taxid, manifest rows), or the error message"""
         with tempfile.TemporaryDirectory() as d:
             def path(name, text=None):
@@ -28,6 +28,10 @@ class TestLookupTaxa(unittest.TestCase):
                 command += ["--expected-taxids", *taxids]
             if groups is not None:
                 command += ["--species-groups", path("groups.csv", groups)]
+            if rules:
+                command += ["--qc-rules", path("rules.csv", "species_taxid,metric,fail_below\n" + rules)]
+            if criteria:
+                command += ["--criteria", path("criteria.csv", criteria)]
             if manifest:
                 command += ["--manifest", path("manifest.csv", manifest), "--manifest-out", path("out.csv")]
             run = subprocess.run(command, capture_output=True, text=True)
@@ -79,6 +83,17 @@ class TestLookupTaxa(unittest.TestCase):
         self.assertEqual([row["lineage_taxids"].split(";")[-1] for row in rows], ["562", "620", ""])
         _, rows = self.lookup(manifest="accession,taxid,species_taxid,lineage_taxids\nA,562,562,1;2\nB,999999999,999999999,3;4\n")
         self.assertEqual([row["lineage_taxids"].split(";")[-1] for row in rows], ["562", "4"])   # replaced, except where it's unknown
+
+    def test_species_in_the_qc_rules(self):
+        groups = GROUPS_HEADER + "X,562,,562\nX,620,,562\n"
+        self.assertEqual(set(self.lookup(rules="562,assembly_n50_bp,1\n,assembly_gc_pct,1\n", groups=groups)[0]), {"562", "620"})
+        self.assertIn("999999999 (in the QC rules)", self.lookup(rules="999999999,assembly_n50_bp,1\n"))
+        self.assertIn("species_taxid in the QC rules has to be a species, but 561 (Escherichia) is a genus", self.lookup(rules="561,assembly_n50_bp,1\n"))
+        self.assertIn("623 (Shigella flexneri) is in the species group X, so use 562", self.lookup(rules="623,assembly_n50_bp,1\n", groups=groups))
+
+    def test_criteria_for_species_that_are_not_in_the_taxonomy_are_left_out(self):
+        taxa, _ = self.lookup(criteria="species_taxid,species\nall,all\n28901,x\n999999999,y\n")
+        self.assertEqual(set(taxa), {"28901"})
 
     def test_files_missing(self):
         self.assertIn("nodes.dmp, names.dmp, merged.dmp not found", self.lookup("562", taxdump=os.path.join(REPO, "assets")))

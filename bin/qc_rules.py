@@ -3,9 +3,9 @@
 The QC cutoffs for one sample, from the QC rules files.
 
 A rules file has a row for each measurement that has cutoffs, and which samples they
-are for. An empty column means any:
+are for. An empty column means any. A species is given by its NCBI taxid:
 
-  project_id,species,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source
+  project_id,species_taxid,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source
   ,,,,,sylph_expected_pct,,70,,,threshold
   ,,,metagenomic,,sylph_expected_pct,,,,,threshold
   tb_genomics,,,,illumina,alignment_mean_depth_x,60,30,,,lab
@@ -20,6 +20,10 @@ first: a row replaces an earlier file's row for the same samples and metric.
   qc_rules.py speccheck       prints the criteria for speccheck: the published ones
                               (--criteria), except for metrics that have a rule
 
+The published criteria are for a species' taxid too (species_taxid). The sample's species
+gets them under the name that it has in the results, whatever NCBI or the criteria call it
+now. NCBI sometimes merges a taxid into another: --taxa, from lookup_taxa.py, has those.
+
 The published criteria that are for the other assembly type are left out. speccheck
 ignores those when it checks a sample, but not when it decides which limits a species has
 of its own: there, a species' row for a metric turns off the limits for `all` species,
@@ -32,7 +36,7 @@ import csv
 import sys
 
 # What a rule can be for, the most important first
-SELECTORS = ["project_id", "species", "control", "sample_type", "platform"]
+SELECTORS = ["project_id", "species_taxid", "control", "sample_type", "platform"]
 CUTOFFS = ["warn_below", "fail_below", "warn_above", "fail_above"]
 COLUMNS = SELECTORS + ["metric"] + CUTOFFS + ["source"]
 DEFAULT_SOURCE = "qc_rules"
@@ -73,6 +77,8 @@ def read_rules(path):
     with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         columns = set(reader.fieldnames or [])
+        if "species" in columns:
+            sys.exit(f"error: {path}: the species column is now species_taxid, for its NCBI taxid instead of its name")
         if "metric" not in columns or columns - set(COLUMNS):
             sys.exit(f"error: {path}: the columns should be {','.join(COLUMNS)}")
         rules = [{column: (row.get(column) or "").strip() for column in COLUMNS} for row in reader]
@@ -82,6 +88,17 @@ def read_rules(path):
         for column in CUTOFFS:
             rule[column] = float(rule[column]) if rule[column] else None
     return rules
+
+
+def read_current_taxids(path):
+    """taxid -> the current one for the same taxon, from lookup_taxa.py's table"""
+    current = {}
+    if path:
+        with open(path, newline="", encoding="utf-8") as fh:
+            for row in csv.DictReader(fh, delimiter="\t"):
+                for taxid in [row["taxid"], *row["merged_taxids"].split(";")]:
+                    current[taxid] = row["current_taxid"]
+    return current
 
 
 def rules_for(sample, files):
@@ -133,8 +150,9 @@ def sample_qc(measured, rules):
     return worst, "; ".join(reasons.values())
 
 
-def speccheck_criteria(published, rules, platform):
-    """The published criteria, with the rules' in place of those for the same metrics."""
+def speccheck_criteria(published, rules, platform, species, species_taxid):
+    """The published criteria for a species and for all of them, with the rules' in place
+    of those for the same metrics."""
     assembly_type = "long" if platform == "nanopore" else "short"
     replaced, added = set(), []
     for metric, (tool, field, scale) in SPECCHECK_METRICS.items():
@@ -157,6 +175,7 @@ def speccheck_criteria(published, rules, platform):
                     "source": rules[metric]["source"] or DEFAULT_SOURCE,
                     "special_field": "",
                 })  # fmt: skip
+    published = [row | {"species": species if row["species_taxid"] == species_taxid else "all"} for row in published if row["species_taxid"] in ("all", species_taxid)]
     kept = [row for row in published if row["assembly_type"] in ("all", assembly_type) and (row["software"], row["field"]) not in replaced]
     return kept + added
 
@@ -171,20 +190,29 @@ def main():
         command.add_argument("--sample-type", default="")
         command.add_argument("--platform", required=True)
         if name == "speccheck":
-            command.add_argument("--species", required=True)
+            command.add_argument("--species", required=True, help="its name, for speccheck")
+            command.add_argument("--species-taxid", default="")
+            command.add_argument("--taxa", help="lookup_taxa.py's table")
             command.add_argument("--criteria", required=True, help="the published criteria (CSV)")
         command.add_argument("rules", nargs="+", help="rules files, the ones that take precedence last")
     args = parser.parse_args()
 
-    rules = rules_for({s: getattr(args, s, "") for s in SELECTORS}, [read_rules(path) for path in args.rules])
+    files = [read_rules(path) for path in args.rules]
+    sample = {s: getattr(args, s, "") for s in SELECTORS}
+    current = read_current_taxids(getattr(args, "taxa", None))
+    for row in [sample, *(rule for rules in files for rule in rules)]:
+        row["species_taxid"] = current.get(row["species_taxid"], row["species_taxid"])
+    rules = rules_for(sample, files)
     if args.command == "species-check":
         print(*species_check_options(rules))
         return
     with open(args.criteria, newline="", encoding="utf-8") as fh:
         reader = csv.DictReader(fh)
-        writer = csv.DictWriter(sys.stdout, fieldnames=reader.fieldnames, lineterminator="\n")
+        published = [row | {"species_taxid": current.get(row["species_taxid"], row["species_taxid"])} for row in reader]
+        fields = [field for field in reader.fieldnames if field != "species_taxid"]
+        writer = csv.DictWriter(sys.stdout, fieldnames=fields, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
-        writer.writerows(speccheck_criteria(list(reader), rules, args.platform))
+        writer.writerows(speccheck_criteria(published, rules, args.platform, args.species, sample["species_taxid"]))
 
 
 if __name__ == "__main__":

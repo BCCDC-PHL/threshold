@@ -63,6 +63,29 @@ class TestMerge(unittest.TestCase):
             self.merged(row("all", "all", "", field="N5", operator="drop"))
 
 
+class TestTaxids(unittest.TestCase):
+    species = build.read_species(build.DEFAULT_SPECIES)
+
+    def test_a_renamed_species(self):
+        (out,) = build.add_taxids([row("Clostridium difficile", "short", "1")], self.species)
+        self.assertEqual((out["species_taxid"], out["species"]), ("1496", "Clostridioides difficile"))
+
+    def test_all(self):
+        self.assertEqual(build.add_taxids([row("all", "all", "1")], self.species)[0]["species_taxid"], "all")
+
+    def test_one_without_a_taxid_is_left_out(self):
+        self.assertEqual(build.add_taxids([row("Legionella fraseri", "short", "1")], self.species), [])
+
+    def test_one_that_is_not_listed(self):
+        with self.assertRaises(SystemExit):
+            build.add_taxids([row("Newgenus newspecies", "short", "1")], self.species)
+
+    def test_the_list(self):
+        taxids = [r["species_taxid"] for r in self.species.values() if r["species_taxid"]]
+        self.assertEqual(len(taxids), len(set(taxids)))   # two sets of cutoffs would both apply
+        self.assertTrue(all(r["species_taxid"].isdigit() or r["note"] for r in self.species.values()))
+
+
 class TestDefaultCriteria(unittest.TestCase):
     rows = build.read_rows(DEFAULT)
 

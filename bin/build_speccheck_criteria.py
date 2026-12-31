@@ -22,6 +22,11 @@ nothing, i.e. switches the criterion off. A row that matches no base row is
 just added (depth rows, for instance, have nothing to replace). A `drop` that
 matches nothing is an error: it is almost certainly a typo.
 
+speccheck has its species by name, and NCBI renames them. assets/speccheck_species.csv has
+the NCBI taxid and current name of each one, and the output has those, as the pipeline
+goes by the taxid. A species without a taxid there is left out: its note says why. One
+that isn't there at all is an error, so add it.
+
 Rows with no `source` get `threshold`, so a result can be told apart from the
 QualiBact / speccheck-default rows it replaced.
 
@@ -40,10 +45,12 @@ import sys
 from pathlib import Path
 
 HEADER = ["species", "assembly_type", "software", "field", "operator", "value", "severity", "source", "special_field"]
+OUTPUT_HEADER = ["species_taxid", *HEADER]
 KEY = ("species", "assembly_type", "software", "field")
 DEFAULT_SOURCE = "threshold"
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO / "assets" / "speccheck_criteria.csv"
+DEFAULT_SPECIES = REPO / "assets" / "speccheck_species.csv"
 DEFAULT_OVERRIDES = REPO / "assets" / "speccheck_criteria_overrides.csv"
 
 
@@ -103,11 +110,31 @@ def merge(base, overrides):
     return kept + additions, len(matched), dropped, len(additions)
 
 
+def read_species(path):
+    """speccheck's name for each species -> its row"""
+    with open(path, encoding="utf-8", newline="") as handle:
+        return {row["speccheck_name"]: row for row in csv.DictReader(handle)}
+
+
+def add_taxids(rows, species):
+    """The rows with species_taxid (`all` for `all`) and NCBI's names, without the species
+    that have no taxid."""
+    missing = sorted({row["species"] for row in rows} - set(species) - {"all"})
+    if missing:
+        sys.exit(f"error: add the NCBI taxid of these to {DEFAULT_SPECIES.name}: {', '.join(missing)}")
+    known = {"all": {"species_taxid": "all", "taxon_name": "all"}} | species
+    return [
+        row | {"species_taxid": known[row["species"]]["species_taxid"], "species": known[row["species"]]["taxon_name"]}
+        for row in rows
+        if known[row["species"]]["species_taxid"]
+    ]
+
+
 def render(rows):
     import io
 
     out = io.StringIO()
-    writer = csv.DictWriter(out, fieldnames=HEADER, lineterminator="\n")
+    writer = csv.DictWriter(out, fieldnames=OUTPUT_HEADER, lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
     return out.getvalue()
@@ -117,6 +144,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", help="speccheck criteria CSV (default: the installed speccheck's bundled file)")
     ap.add_argument("--overrides", default=str(DEFAULT_OVERRIDES))
+    ap.add_argument("--species", default=str(DEFAULT_SPECIES), help="the NCBI taxid of each of speccheck's species")
     ap.add_argument("-o", "--output", default=str(DEFAULT_OUT))
     ap.add_argument("--check", action="store_true", help="don't write; exit 1 if --output differs from the merge")
     args = ap.parse_args()
@@ -124,6 +152,7 @@ def main():
     base = read_rows(args.base or bundled_criteria())
     overrides = read_rows(args.overrides)
     rows, replaced, dropped, added = merge(base, overrides)
+    rows = add_taxids(rows, read_species(args.species))
     text = render(rows)
 
     print(

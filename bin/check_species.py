@@ -160,6 +160,8 @@ OUTPUT_FIELDS = [
     "species_top_name",
     "species_top_pct",
     "species_top_canonical_name",
+    "species_top_taxid",
+    "species_top_canonical_taxid",
     "expected_taxa_names",
     "kraken2_min_expected_pct",
     "kraken2_min_classified_pct",
@@ -221,15 +223,15 @@ class Taxa:
 
 
 def load_groups(path, taxa):
-    """--species-groups CSV -> [{name, members, species_name}]. members are taxids, and
-    species_name is the name of treated_as_taxid_for_qc. lookup_taxa.py checks the file."""
+    """--species-groups CSV -> [{name, members, species_name, species_taxid}]. members are
+    taxids, and the species is treated_as_taxid_for_qc. lookup_taxa.py checks the file."""
     if not path:
         return []
     groups = {}
     with open(path) as fh:
         for row in csv.DictReader(fh):
             name = row["group_name"].strip()
-            group = groups.setdefault(name, {"name": name, "members": set(), "species_name": taxa.name(row["treated_as_taxid_for_qc"].strip())})
+            group = groups.setdefault(name, {"name": name, "members": set(), "species_name": taxa.name(row["treated_as_taxid_for_qc"].strip()), "species_taxid": row["treated_as_taxid_for_qc"].strip()})
             group["members"] |= taxa.ids(row["taxid"].strip())
     return list(groups.values())
 
@@ -504,12 +506,12 @@ def top_is_expected(report, expected, groups):
 def top_species(report, total, groups):
     """The most abundant species in a kraken2 or Bracken report (see top_pool): (name of
     the pool's best species, the pool's share of `total` reads in percent, its group or
-    None). None if there are no species."""
+    None, its taxid). None if there are no species."""
     top = top_pool(report, groups)
     if not top:
         return None
     best = max(top["entries"], key=lambda e: e["clade"])
-    return best["name"], 100.0 * sum(e["clade"] for e in top["entries"]) / total, top["group"]
+    return best["name"], 100.0 * sum(e["clade"] for e in top["entries"]) / total, top["group"], best["taxid"]
 
 
 def evaluate_kraken2(report, bracken, expected, sample_type, min_expected=None, min_classified=None, groups=()):
@@ -630,7 +632,7 @@ def main():
     ap.add_argument("--kraken2-min-expected-pct", type=float, help="match needs at least this %% of the classified reads in the expected taxa (default: any)")
     ap.add_argument("--kraken2-min-classified-pct", type=float, help="below this %% of all reads classified, no match/mixed/mismatch call is made (low_classified; default: always make one)")
     ap.add_argument("--manifest", default=None, help="species_db manifest.csv (accession -> taxid/species_taxid/species_name); required with --expected-taxid")
-    ap.add_argument("--species-groups", default=None, help="CSV of group_name,taxid,taxon_name,treated_as_taxid_for_qc: taxa to pool and treat as one species (E. coli / Shigella)")
+    ap.add_argument("--species-groups", default=None, help="CSV of group_name,taxid,taxon_name,treated_as_taxid_for_qc: taxa to pool and treat as one species (E. coli/Shigella)")
     ap.add_argument("--taxa", default=None, help="what the NCBI taxonomy says about the expected taxa and the groups' members, from lookup_taxa.py")
     ap.add_argument("--pooled-profile-out", default=None, help="write the sylph profile with each pool of hits as one row (for speccheck)")
     ap.add_argument("profile", help="sylph profile TSV for this sample")
@@ -673,8 +675,8 @@ def main():
         species_verdict, species_top = kraken2_fields[0], kraken2_top
     else:
         species_verdict = "not_checked" if args.species_id_method == "none" else verdict
-        species_top = (top["species_name"], top_entry["sequence_abundance"], top_entry["group"]) if top else None
-    top_name, top_pct, group = species_top or (NA, None, None)
+        species_top = (top["species_name"], top_entry["sequence_abundance"], top_entry["group"], top["species_taxid"]) if top else None
+    top_name, top_pct, group, top_taxid = species_top or (NA, None, None, NA)
 
     expected_pct = sylph_expected_pct(entries, expected, taxa)
     fields = [
@@ -702,6 +704,8 @@ def main():
         top_name,
         NA if top_pct is None else f"{top_pct:.4g}",
         group["species_name"] if group else NA,
+        top_taxid,
+        group["species_taxid"] if group else NA,
         ";".join(taxa.name(t) for t in expected) or NA,
     ] + kraken2_minimums(args) + [
         NA if expected_pct is None else f"{expected_pct:.4g}",
