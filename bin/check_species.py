@@ -18,8 +18,9 @@ A hit is "within" an expected taxid if that taxid is the hit's `taxid`, its
 `species_taxid`, or any of its ancestors (the manifest's `lineage_taxids`,
 `;`-separated). So a family-level taxid such as 543 (Enterobacteriaceae)
 accepts E. coli and K. pneumoniae, and a strain-level one (511145, E. coli
-K-12) still matches its own genome. Without a `lineage_taxids` column only
-exact taxid/species_taxid matches are possible. sylph's output carries no
+K-12) still matches its own genome. lookup_taxa.py fills in `lineage_taxids`
+from NCBI's taxonomy; without it only exact matches are possible. An expected
+taxid's merged taxids count as the same taxon. sylph's output carries no
 taxonomy, so the manifest is required whenever there are expected taxa.
 
 Verdicts:
@@ -88,7 +89,9 @@ There is no falling back to the other tool.
 
 Species groups (--species-groups): taxa that sylph (and kraken2) cannot reliably
 tell apart - E. coli and Shigella being the usual example, genomically one
-species - are listed together (group, taxid, and the canonical species name).
+species - are listed together (group_name, taxid, and treated_as_taxid_for_qc,
+the species whose rules speccheck and BUSCO use for all of the group). A member
+stands for everything within it, by NCBI's taxonomy (--taxa, from lookup_taxa.py).
 Within one sample:
   - hits in the same group are POOLED into one: their abundances are summed and
     the pool competes with the other hits as one species. The reported species
@@ -96,11 +99,11 @@ Within one sample:
     pool's. A 50.8% Shigella flexneri + 49.2% E. coli split is one 100% pool,
     not a mixed sample;
   - a pool matches an expected taxid if any of its hits does, or if the expected
-    taxid is itself a member of the pool's group (expected E. coli, found
-    Shigella: match);
+    taxid is itself in the pool's group (expected E. coli, found Shigella:
+    match);
   - kraken2's expected taxa are widened the same way.
-The group, its canonical species name and the pool's size are reported
-(species_group, group_species_name, group_n_hits). Only list taxa you are happy to
+The group of the top species (by the tool that decides) and its canonical species
+name are reported, and the size of sylph's pool. Only list taxa you are happy to
 treat as interchangeable here: a group also means a swap between its members is
 not caught.
 --pooled-profile-out writes the sylph profile with each pool as ONE row (the
@@ -189,23 +192,45 @@ def accession_from_path(path):
     return name
 
 
-def load_groups(path):
-    """--species-groups CSV (group,taxid,species_name) -> [{name, members, species_name}].
-    species_name is given on one row per group: the canonical species, whose name
-    speccheck and BUSCO use for a sample whose top result is in the group."""
+class Taxa:
+    """What NCBI's taxonomy says about the expected taxa and the groups' members: the
+    table that lookup_taxa.py makes. Taxa that aren't in it only stand for themselves."""
+
+    def __init__(self, path=None):
+        self.rows = {}
+        if path:
+            with open(path) as fh:
+                self.rows = {row["taxid"]: row for row in csv.DictReader(fh, delimiter="\t")}
+
+    def ids(self, taxid):
+        """All of a taxon's taxids: databases may still have one that was merged into another."""
+        row = self.rows.get(taxid)
+        if not row:
+            return {taxid}
+        return {taxid, row["current_taxid"]} | {t for t in row["merged_taxids"].split(";") if t != NA}
+
+    def within(self, taxid):
+        """The taxids of a taxon and its ancestors."""
+        row = self.rows.get(taxid)
+        return self.ids(taxid) | (set(row["lineage_taxids"].split(";")) if row else set())
+
+    def name(self, taxid):
+        """Its name, or else its taxid"""
+        name = self.rows.get(taxid, {}).get("name", NA)
+        return taxid if name == NA else name
+
+
+def load_groups(path, taxa):
+    """--species-groups CSV -> [{name, members, species_name}]. members are taxids, and
+    species_name is the name of treated_as_taxid_for_qc. lookup_taxa.py checks the file."""
     if not path:
         return []
     groups = {}
     with open(path) as fh:
         for row in csv.DictReader(fh):
-            name = (row.get("group") or "").strip()
-            taxid = (row.get("taxid") or "").strip()
-            if not name or not taxid.isdigit():
-                sys.exit(f"error: {path}: each row needs a group and a numeric taxid (got {row!r})")
-            group = groups.setdefault(name, {"name": name, "members": set(), "species_name": None})
-            group["members"].add(taxid)
-            if (row.get("species_name") or "").strip():
-                group["species_name"] = row["species_name"].strip()
+            name = row["group_name"].strip()
+            group = groups.setdefault(name, {"name": name, "members": set(), "species_name": taxa.name(row["treated_as_taxid_for_qc"].strip())})
+            group["members"] |= taxa.ids(row["taxid"].strip())
     return list(groups.values())
 
 
@@ -253,10 +278,10 @@ def hit_taxa(hit):
     return {t for t in (hit["taxid"], hit["species_taxid"]) if t != NA} | hit["lineage"]
 
 
-def matched_taxid(hit, expected):
+def matched_taxid(hit, expected, taxa):
     """The first expected taxid the hit is within, or None."""
-    taxa = hit_taxa(hit)
-    return next((t for t in expected if t in taxa), None)
+    found = hit_taxa(hit)
+    return next((t for t in expected if taxa.ids(t) & found), None)
 
 
 def pool_hits(hits):
@@ -281,65 +306,64 @@ def pool_hits(hits):
     return entries
 
 
-def entry_matched_taxid(entry, expected):
+def entry_matched_taxid(entry, expected, taxa):
     """The expected taxid the entry is within: any of its hits is, or an expected
-    taxid is a member of the entry's group. None if neither."""
+    taxid is in the entry's group. None if neither."""
     for h in entry["hits"]:
-        m = matched_taxid(h, expected)
+        m = matched_taxid(h, expected, taxa)
         if m:
             return m
     group = entry["group"]
     if group:
-        return next((t for t in expected if t in group["members"]), None)
+        return next((t for t in expected if taxa.within(t) & group["members"]), None)
     return None
 
 
-def expand_expected(expected, groups):
-    """The expected taxids plus every member of any group one of them is in
+def expand_expected(expected, groups, taxa):
+    """The expected taxa's taxids, plus every member of any group one of them is in
     (for kraken2, whose clade counts are per taxon)."""
     wide = list(expected)
-    for g in groups:
-        if g["members"] & set(expected):
-            wide += sorted(g["members"] - set(wide))
+    for t in expected:
+        for more in [taxa.ids(t)] + [g["members"] for g in groups if g["members"] & taxa.within(t)]:
+            wide += sorted(more - set(wide))
     return wide
 
 
-def sylph_expected_pct(entries, expected):
+def sylph_expected_pct(entries, expected, taxa):
     """The expected taxa's share of the reads that sylph assigned to any genome, in
     percent. None if there are no expected taxa, or no hits."""
     total = sum(e["sequence_abundance"] for e in entries)
     if not expected or not total:
         return None
-    return 100.0 * sum(e["sequence_abundance"] for e in entries if entry_matched_taxid(e, expected)) / total
+    return 100.0 * sum(e["sequence_abundance"] for e in entries if entry_matched_taxid(e, expected, taxa)) / total
 
 
-def verdict_for(entries, expected, sample_type, min_expected=None):
+def verdict_for(entries, expected, sample_type, min_expected, taxa):
     """(verdict, matched expected taxid or None), from the pooled entries."""
     if not entries:
         return "no_hit", None
     if not expected:
         return "not_checked", None
-    enough = (sylph_expected_pct(entries, expected) or 0) >= (min_expected or 0)
+    enough = (sylph_expected_pct(entries, expected, taxa) or 0) >= (min_expected or 0)
     if sample_type == "metagenomic":
         for e in entries:
-            m = entry_matched_taxid(e, expected)
+            m = entry_matched_taxid(e, expected, taxa)
             if m:
                 return ("match", m) if enough else ("mismatch", None)
         return ("unresolved" if any(not is_resolved(e["top"]) for e in entries) else "mismatch"), None
     top = entries[0]
     # The most abundant entry that is within an expected taxon
-    m = next((m for m in (entry_matched_taxid(e, expected) for e in entries) if m), None)
+    m = next((m for m in (entry_matched_taxid(e, expected, taxa) for e in entries) if m), None)
     if m and enough:
         return "match", m
     if not is_resolved(top["top"]):
         return "unresolved", None
-    return ("mixed", m) if entry_matched_taxid(top, expected) else ("mismatch", None)
+    return ("mixed", m) if entry_matched_taxid(top, expected, taxa) else ("mismatch", None)
 
 
 def write_pooled_profile(path, header, entries):
     """The sylph profile with each pool as one row: the best hit's row, with the
-    pool's abundances and (if its group names a canonical species) a Contig_name
-    that says so. Ungrouped hits are unchanged."""
+    pool's abundances and a Contig_name with the species that its group is treated as. Ungrouped hits are unchanged."""
     import io
     out = io.StringIO()
     writer = csv.DictWriter(out, fieldnames=header, delimiter="\t", lineterminator="\n")
@@ -347,7 +371,7 @@ def write_pooled_profile(path, header, entries):
     for e in entries:
         row = dict(e["top"]["row"])
         group = e["group"]
-        if group and group["species_name"]:
+        if group:
             names = sorted({h["species_name"] for h in e["hits"] if h["species_name"] != NA} | {group["species_name"]})
             first = (row.get("Contig_name") or "").split(" ")[0]
             row["Contig_name"] = f"{first} {group['species_name']} [{group['name']} pooled: {'; '.join(names)}]".strip()
@@ -371,20 +395,6 @@ def load_project_taxids(path, project_id):
                 if taxid and taxid not in taxids:
                     taxids.append(taxid)
     return taxids
-
-
-def taxon_names(taxids, manifest, reports):
-    """The taxids' names, in the same order. No taxonomy is needed: a kraken2
-    report names every taxon that it has reads for, at any rank, and the sylph
-    manifest names species. A taxid that neither has is given as it is."""
-    names = {}
-    for path in reports:
-        for entry in parse_kraken2_report(path)["entries"]:
-            names.setdefault(entry["taxid"], entry["name"])
-    for entry in manifest.values():
-        if entry.get("species_taxid") and entry.get("species_name"):
-            names.setdefault(entry["species_taxid"], entry["species_name"])
-    return [names.get(taxid, taxid) for taxid in taxids]
 
 
 KRAKEN2_REPORT_SUFFIX = ".kraken2.report.txt"
@@ -493,13 +503,13 @@ def top_is_expected(report, expected, groups):
 
 def top_species(report, total, groups):
     """The most abundant species in a kraken2 or Bracken report (see top_pool): (name of
-    the pool's best species, the pool's share of `total` reads in percent, the group's
-    canonical species or None). None if there are no species."""
+    the pool's best species, the pool's share of `total` reads in percent, its group or
+    None). None if there are no species."""
     top = top_pool(report, groups)
     if not top:
         return None
     best = max(top["entries"], key=lambda e: e["clade"])
-    return best["name"], 100.0 * sum(e["clade"] for e in top["entries"]) / total, top["group"]["species_name"] if top["group"] else None
+    return best["name"], 100.0 * sum(e["clade"] for e in top["entries"]) / total, top["group"]
 
 
 def evaluate_kraken2(report, bracken, expected, sample_type, min_expected=None, min_classified=None, groups=()):
@@ -620,7 +630,8 @@ def main():
     ap.add_argument("--kraken2-min-expected-pct", type=float, help="match needs at least this %% of the classified reads in the expected taxa (default: any)")
     ap.add_argument("--kraken2-min-classified-pct", type=float, help="below this %% of all reads classified, no match/mixed/mismatch call is made (low_classified; default: always make one)")
     ap.add_argument("--manifest", default=None, help="species_db manifest.csv (accession -> taxid/species_taxid/species_name); required with --expected-taxid")
-    ap.add_argument("--species-groups", default=None, help="CSV of group,taxid,species_name: taxa to pool and treat as one species (E. coli / Shigella)")
+    ap.add_argument("--species-groups", default=None, help="CSV of group_name,taxid,taxon_name,treated_as_taxid_for_qc: taxa to pool and treat as one species (E. coli / Shigella)")
+    ap.add_argument("--taxa", default=None, help="what the NCBI taxonomy says about the expected taxa and the groups' members, from lookup_taxa.py")
     ap.add_argument("--pooled-profile-out", default=None, help="write the sylph profile with each pool of hits as one row (for speccheck)")
     ap.add_argument("profile", help="sylph profile TSV for this sample")
     args = ap.parse_args()
@@ -637,11 +648,14 @@ def main():
     if expected and not args.manifest:
         ap.error("--manifest is required when there are expected taxids: sylph's output has no taxonomy to compare against")
 
-    groups = load_groups(args.species_groups)
+    if args.species_groups and not args.taxa:
+        ap.error("--taxa is required with --species-groups")
+    taxa = Taxa(args.taxa)
+    groups = load_groups(args.species_groups, taxa)
     manifest = load_manifest(args.manifest)
     hits = load_hits(args.profile, manifest, groups)
     entries = pool_hits(hits)
-    verdict, matched = verdict_for(entries, expected, args.sample_type, args.sylph_min_expected_pct)
+    verdict, matched = verdict_for(entries, expected, args.sample_type, args.sylph_min_expected_pct, taxa)
 
     if args.pooled_profile_out:
         with open(args.profile) as fh:
@@ -650,20 +664,19 @@ def main():
 
     top_entry = entries[0] if entries else None
     top = top_entry["top"] if top_entry else None
-    group = top_entry["group"] if top_entry else None
 
     kraken2_fields, kraken2_top = check_kraken2(
-        args.kraken2_report, args.bracken_report, args.sample, expand_expected(expected, groups), args.sample_type,
+        args.kraken2_report, args.bracken_report, args.sample, expand_expected(expected, groups, taxa), args.sample_type,
         args.kraken2_min_expected_pct, args.kraken2_min_classified_pct, groups,
     )
     if args.species_id_method == "kraken2":
         species_verdict, species_top = kraken2_fields[0], kraken2_top
     else:
         species_verdict = "not_checked" if args.species_id_method == "none" else verdict
-        species_top = (top["species_name"], top_entry["sequence_abundance"], group["species_name"] if group else None) if top else None
-    top_name, top_pct, top_canonical = species_top or (NA, None, None)
+        species_top = (top["species_name"], top_entry["sequence_abundance"], top_entry["group"]) if top else None
+    top_name, top_pct, group = species_top or (NA, None, None)
 
-    expected_pct = sylph_expected_pct(entries, expected)
+    expected_pct = sylph_expected_pct(entries, expected, taxa)
     fields = [
         args.sample,
         args.platform,
@@ -682,14 +695,14 @@ def main():
         f"{sum(h['sequence_abundance'] for h in hits):.4g}",
     ] + kraken2_fields + [
         group["name"] if group else NA,
-        (group["species_name"] or NA) if group else NA,
+        group["species_name"] if group else NA,
         str(len(top_entry["hits"])) if top_entry else "0",
         args.species_id_method,
         species_verdict,
         top_name,
         NA if top_pct is None else f"{top_pct:.4g}",
-        top_canonical or NA,
-        ";".join(taxon_names(expected, manifest, args.kraken2_report)) or NA,
+        group["species_name"] if group else NA,
+        ";".join(taxa.name(t) for t in expected) or NA,
     ] + kraken2_minimums(args) + [
         NA if expected_pct is None else f"{expected_pct:.4g}",
         minimum(args.sylph_min_expected_pct),

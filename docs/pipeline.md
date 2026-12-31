@@ -29,7 +29,8 @@ caveats.
    (`--project_species_id_methods`, see
    [which tool decides](usage.md#which-tool-decides)). Taxa
    that classifiers can't tell apart (E. coli and Shigella) are pooled as one
-   species, see [species groups](usage.md#species-groups). Skipped
+   species, see [species groups](usage.md#species-groups). Taxids are looked up in
+   [NCBI's taxonomy](usage.md#ncbi-taxonomy) (`--taxdump`). Skipped
    for `amplicon_16s` samples; toggle with `--skip_species_id`.
    **Naïve depth** is also reported for every sample: sequenced bases divided by
    the target size, as sequenced (`naive_raw_depth_x`) and after trimming and

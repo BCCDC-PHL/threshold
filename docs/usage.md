@@ -18,21 +18,21 @@ The pipeline does not try to infer what kind of library each sample is - it take
 
 ### Columns
 
-| Column                   | Required | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sample`                 | yes      | Sample name, no spaces. Identical for multiple sequencing runs of the same sample.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `fastq_1`                | yes      | Path to the gzipped FastQ file (`.fastq.gz` / `.fq.gz`) - read 1 for paired-end Illumina, or the only file for single-end / Nanopore.                                                                                                                                                                                                                                                                                                                                                                                    |
-| `fastq_2`                | no       | Path to the read 2 FastQ file, for paired-end Illumina. Must be empty for Nanopore.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `platform`               | yes      | `illumina` or `nanopore`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `sample_type`            | yes      | `isolate` (pure culture, shotgun - gets assembled), `metagenomic` (shotgun metagenomic), `amplicon_16s` (16S rRNA amplicon - species ID is skipped), `amplicon_tiling` (tiled amplicons across a genome, e.g. ARTIC SARS-CoV-2), `amplicon_targeted` (selected loci, e.g. AMR markers), or `unknown`. The last three currently get the same steps: read QC, dehosting and species ID, with no reference, assembly or alignment QC.                                                                                       |
-| `expected_taxid`         | no       | NCBI taxid the sample should be within, at any rank: a strain, species (e.g. `562`, _Escherichia coli_), genus or family (e.g. `543`, Enterobacteriaceae). Names are not accepted. The species-ID result is checked against it (`match` / `mismatch` / `unresolved`); without it, the sample's project taxids are used if `--project_expected_taxids` lists them, otherwise the top hit is just reported (`not_checked`). Needs `--species_id_manifest`; matching above species level needs its `lineage_taxids` column. |
-| `reference`              | no       | Reference genome for an isolate: an NCBI assembly accession (`GCF_...` / `GCA_...`, fetched and cached) or a path to a local FASTA. Without it, the project's `--project_alignment_refs` entry is used, else the species-ID top hit's genome when it agrees with `expected_taxid`.                                                                                                                                                                                                                                       |
-| `genome_size`            | no       | Expected genome size in bp, passed to the assembler and the denominator of the naïve depth (for an amplicon library, the size of the target region). Without it, the reference genome's length (or a per-species lookup, or `--default_genome_size` for the assembler only) is used.                                                                                                                                                                                                                                     |
-| `busco_lineage`          | no       | BUSCO lineage dataset to use for this sample, e.g. `enterobacteriaceae_odb12.2`. Overrides the lineage that would be looked up from the species. Only used with `--busco_db`.                                                                                                                                                                                                                                                                                                                                            |
-| `project_id`             | no       | Project the sample belongs to (letters, numbers, `_`, `-`, `.`). Samples sharing a `project_id` get their own MultiQC report and `sample_summary.csv` (see [Per-group reports](#per-group-reports)).                                                                                                                                                                                                                                                                                                                     |
-| `tags`                   | no       | Free-form labels, colon-separated (e.g. `rerun:validation`), the same format as nf-core/seqinspector. Each tag gets its own report and summary.                                                                                                                                                                                                                                                                                                                                                                          |
-| `control`                | no       | `positive` or `negative` if the sample is a control, else empty. It's reported with the results. A negative control is judged by [how much data is in it](qc-rules.md#sample-qc), and isn't assembled.                                                                                                                                                                                                                                                                                                                   |
-| `publish_dehosted_reads` | no       | `true` to publish this sample's final (dehosted) reads to `by_sample/<sample>/dehost/`. Off by default; `--publish_dehosted_reads` turns it on for all samples.                                                                                                                                                                                                                                                                                                                                                          |
+| Column                   | Required | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sample`                 | yes      | Sample name, no spaces. Identical for multiple sequencing runs of the same sample.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `fastq_1`                | yes      | Path to the gzipped FastQ file (`.fastq.gz` / `.fq.gz`) - read 1 for paired-end Illumina, or the only file for single-end / Nanopore.                                                                                                                                                                                                                                                                                                                                                                                           |
+| `fastq_2`                | no       | Path to the read 2 FastQ file, for paired-end Illumina. Must be empty for Nanopore.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `platform`               | yes      | `illumina` or `nanopore`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `sample_type`            | yes      | `isolate` (pure culture, shotgun - gets assembled), `metagenomic` (shotgun metagenomic), `amplicon_16s` (16S rRNA amplicon - species ID is skipped), `amplicon_tiling` (tiled amplicons across a genome, e.g. ARTIC SARS-CoV-2), `amplicon_targeted` (selected loci, e.g. AMR markers), or `unknown`. The last three currently get the same steps: read QC, dehosting and species ID, with no reference, assembly or alignment QC.                                                                                              |
+| `expected_taxid`         | no       | NCBI taxid the sample should be within, at any rank: a strain, species (e.g. `562`, _Escherichia coli_), genus or family (e.g. `543`, Enterobacteriaceae). Names are not accepted. The species-ID result is checked against it (`match` / `mismatch` / `unresolved`); without it, the sample's project taxids are used if `--project_expected_taxids` lists them, otherwise the top hit is just reported (`not_checked`). Needs `--species_id_manifest`. A taxid that isn't in [NCBI's taxonomy](#ncbi-taxonomy) stops the run. |
+| `reference`              | no       | Reference genome for an isolate: an NCBI assembly accession (`GCF_...` / `GCA_...`, fetched and cached) or a path to a local FASTA. Without it, the project's `--project_alignment_refs` entry is used, else the species-ID top hit's genome when it agrees with `expected_taxid`.                                                                                                                                                                                                                                              |
+| `genome_size`            | no       | Expected genome size in bp, passed to the assembler and the denominator of the naïve depth (for an amplicon library, the size of the target region). Without it, the reference genome's length (or a per-species lookup, or `--default_genome_size` for the assembler only) is used.                                                                                                                                                                                                                                            |
+| `busco_lineage`          | no       | BUSCO lineage dataset to use for this sample, e.g. `enterobacteriaceae_odb12.2`. Overrides the lineage that would be looked up from the species. Only used with `--busco_db`.                                                                                                                                                                                                                                                                                                                                                   |
+| `project_id`             | no       | Project the sample belongs to (letters, numbers, `_`, `-`, `.`). Samples sharing a `project_id` get their own MultiQC report and `sample_summary.csv` (see [Per-group reports](#per-group-reports)).                                                                                                                                                                                                                                                                                                                            |
+| `tags`                   | no       | Free-form labels, colon-separated (e.g. `rerun:validation`), the same format as nf-core/seqinspector. Each tag gets its own report and summary.                                                                                                                                                                                                                                                                                                                                                                                 |
+| `control`                | no       | `positive` or `negative` if the sample is a control, else empty. It's reported with the results. A negative control is judged by [how much data is in it](qc-rules.md#sample-qc), and isn't assembled.                                                                                                                                                                                                                                                                                                                          |
+| `publish_dehosted_reads` | no       | `true` to publish this sample's final (dehosted) reads to `by_sample/<sample>/dehost/`. Off by default; `--publish_dehosted_reads` turns it on for all samples.                                                                                                                                                                                                                                                                                                                                                                 |
 
 Every column describes the sample, not the run, so all rows for the same `sample` must agree on `platform`, `sample_type`, `expected_taxid`, `reference`, `genome_size`, `busco_lineage`, `project_id`, `tags`, `control` and `publish_dehosted_reads`.
 
@@ -121,12 +121,12 @@ mixed_project,561
 ```
 
 - A project can be listed several times; a sample **matches** if its species-ID hit is within **any** of its project's taxids.
-- Taxids can be at any rank: `543` (Enterobacteriaceae) accepts _E. coli_, _Klebsiella_, _Salmonella_, and so on. This needs a manifest with a `lineage_taxids` column (see below); without one, only exact taxid / species taxid matches are possible.
+- Taxids can be at any rank: `543` (Enterobacteriaceae) accepts _E. coli_, _Klebsiella_, _Salmonella_, and so on.
 - A sample's own `expected_taxid` in the samplesheet takes precedence over its project's taxids.
 - Results record which taxids were used, where they came from (`sample` or `project`) and which one matched: `expected_taxids`, `expected_taxids_source` and `sylph_matched_taxid` in `sample_summary.csv` and the species check table. (`samplesheet_expected_taxid` is only what the samplesheet itself gave, so it is `NA` for a sample whose expectation comes from its project.).
 - The file is checked at startup (`project_id`, integer `expected_taxid`), needs `--species_id_manifest`, and projects with no samples in the run are reported as a warning.
 - Optional `taxon_name` and `taxon_rank` columns (kraken2-style rank codes: `D`, `K`, `P`, `C`, `O`, `F`, `G`, `S`, `S1`) are accepted and validated, but nothing uses them for matching yet.
-- An expected taxid has to exist in the taxonomy of the classifier being checked: sylph results use the manifest's lineage (current NCBI taxonomy, or whichever dump you built it from), kraken2 results the taxonomy of the kraken2 database, which dates from when it was built. A taxid NCBI introduced later, or a species it has since renamed (e.g. SARS-CoV-2's species is now 3418604; older databases have 694009), matches in one and not the other.
+- The taxids are looked up in [NCBI's taxonomy](#ncbi-taxonomy), and one that isn't there stops the run. sylph's results are compared by that taxonomy, but kraken2's by the taxonomy of the kraken2 database, which dates from when it was built. A taxid that NCBI has since merged into another matches either way, but one that NCBI introduced later (e.g. SARS-CoV-2's species is now 3418604; older databases have 694009) matches in sylph's and not in kraken2's.
 
 ## Reference genome per project
 
@@ -264,39 +264,47 @@ want exactly one), and thresholds for whichever species happens to win.
 `--species_groups`):
 
 ```csv
-group,taxid,species_name
-escherichia_shigella,562,Escherichia coli
-escherichia_shigella,620,
-escherichia_shigella,621,
+group_name,taxid,taxon_name,treated_as_taxid_for_qc
+E. coli / Shigella,562,Escherichia coli,562
+E. coli / Shigella,620,Shigella,562
 ```
 
-`group` names the group, `taxid` is an NCBI taxid (a hit belongs to the group
-if the taxid is its own, its species' or any ancestor's), and `species_name`,
-given on one row per group, is the canonical species. In a sample:
+| Column                    | Meaning                                                                                                                                                                                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_name`              | The group's name, as it's shown in the results.                                                                                                                                                                                                     |
+| `taxid`                   | An NCBI taxid. It includes everything within it, by [NCBI's taxonomy](#ncbi-taxonomy): 620 is all of _Shigella_.                                                                                                                                    |
+| `taxon_name`              | Its name, only for people to read. It isn't used.                                                                                                                                                                                                   |
+| `treated_as_taxid_for_qc` | The NCBI taxid of the species whose rules are used for assembly QC and BUSCO, whichever member is found. It has to be a species, as speccheck's thresholds are by species. It's needed in every row, and has to be the same for all of the group's. |
 
-- hits in the same group are **pooled**: abundances are summed and the pool
-  competes with other hits as one species, so a 50.8 / 49.2 split is one 100%
-  pool, while a 5% _Salmonella_ in the same sample stays a separate hit;
-- a pool **matches** an expected taxid if any of its hits does, or if the taxid
-  is a member of the group (expected _E. coli_, found _Shigella_: `match`).
-  kraken2's expected taxa are widened the same way. Expected taxa above the
-  group (a family, say) match as before;
-- the species check still reports the pool's best hit (`sylph_top_species_name`,
-  `sylph_top_accession`), plus `species_group`, `species_group_canonical_name`
-  (the canonical species) and `species_group_n_hits`;
-- speccheck gets the sylph profile with each pool as **one** genome named as the
-  canonical species (`<id>.sylph_pooled.tsv` in `by_sample/<id>/species_id/`),
-  and picks its thresholds, and BUSCO its lineage, by the canonical species.
-  The reference genome is still the pool's best hit.
+A group affects three things:
+
+1. **Species check.** Its members count as the same species. sylph's hits in the
+   same group are **pooled**: their abundances are summed and compete with other
+   hits as one species, so a 50.8 / 49.2 split is one 100% pool, while a 5%
+   _Salmonella_ in the same sample stays a separate hit. kraken2's and Bracken's
+   species are pooled in the same way. A pool **matches** an expected taxid if any
+   of its hits does, or if the expected taxid is in the group (expected _E. coli_,
+   found _Shigella_: `match`). An expected taxid above the group (a family, say)
+   matches as it would without one.
+2. **Assembly QC.** speccheck picks its thresholds by species name, and has some for
+   _E. coli_ but none for any _Shigella_, which would only get its general ones. The
+   whole group gets the thresholds of `treated_as_taxid_for_qc`. speccheck also
+   wants exactly one genome, so it's given the sylph profile with each pool as
+   **one** genome of that name (`<id>.sylph_pooled.tsv` in `by_sample/<id>/species_id/`).
+3. **BUSCO.** The lineage is also picked by species name, so it's the one for
+   `treated_as_taxid_for_qc`.
+
+The results still name the species that was found (`species_top_name`,
+`sylph_top_species_name`), and give its group in `species_group`. The reference genome
+is still the pool's best hit.
 
 Only list taxa you are happy to treat as interchangeable: a group also means a
 swap between its members is not caught. That is why the default list is only
 E. coli and Shigella. It's tempting to add e.g. _Bacillus anthracis_ to the _B.
 cereus_ group, but then a swap between them would pass. Pooling something like
-the _Mycobacterium tuberculosis_ complex (taxid 77643, canonical _M.
-tuberculosis_ 1773) is a more reasonable second candidate. Add a group by
-adding rows, and give the group's members the taxids of the species, or of the
-genus or complex they sit in. A file with only the header turns pooling off.
+the _Mycobacterium tuberculosis_ complex (taxid 77643, treated as
+_Mycobacterium tuberculosis_) is a more reasonable second candidate. Add a group by
+adding rows, with the taxids of the species, or of the genus or complex they sit in. A file with only the header turns pooling off.
 
 ## BUSCO lineages
 
@@ -340,6 +348,33 @@ most specific BUSCO lineage. It is generated, not edited: see the docstring of
 `bin/make_busco_lineage_table.py` for how to regenerate it when BUSCO or the
 NCBI taxonomy changes.
 
+## NCBI taxonomy
+
+The species check needs a copy of NCBI's taxonomy, `--taxdump`, unless it's skipped with
+`--skip_species_id`. It's a directory with `nodes.dmp`, `names.dmp` and `merged.dmp`:
+
+```bash
+curl -O https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdump.tar.gz
+mkdir taxdump && tar -xzf taxdump.tar.gz -C taxdump nodes.dmp names.dmp merged.dmp
+```
+
+NCBI's larger `new_taxdump.tar.gz` has the same three files, so an unpacked copy of that
+works too.
+
+It's used, once at the start of each run, to look up the expected taxids, the
+[species groups](#species-groups) and the genomes in the
+[species-ID manifest](#species-id-manifest):
+
+- a taxid includes everything within it, at any rank;
+- `expected_taxa_names` has the names of the expected taxa;
+- a taxid that NCBI has merged into another is the same as the current one;
+- an expected taxid, or one in the groups file, that isn't in the taxonomy **stops the
+  run**. It's a typing mistake, or newer than your copy.
+
+NCBI updates it often. Keep a copy, with its date in the directory's name, and change
+it when you mean to (when you update the sylph database and its manifest, for example),
+so that results don't change in between.
+
 ## Species-ID manifest
 
 sylph reports hits as reference-genome accessions with no taxonomy, so checking a sample's `expected_taxid` needs `--species_id_manifest`: a CSV mapping each accession in the sylph database to its NCBI taxonomy. The columns used are `accession` (an NCBI assembly accession, `GCF_...` / `GCA_...`), `taxid` and `species_taxid`, plus optionally `species_name` and `organism` for readable output. A hit whose accession isn't in the manifest is reported as `unresolved`, not `mismatch`.
@@ -358,14 +393,14 @@ python3 scripts/build_species_manifest_from_gtdb.py \
 - `--accessions` keeps only the accessions found anywhere in a text file (e.g. `ls <genome dir> > genomes.txt`, the genomes the sylph database was built from), and reports any it couldn't find. Without it the manifest covers every GTDB genome (several hundred thousand rows).
 - `--representatives-only` keeps only GTDB species representatives, which is what GTDB-based sylph databases are usually built from.
 - Use the GTDB release the database was built from: newer genomes than the release won't be in its metadata.
-- `--taxdump new_taxdump/` adds a `lineage_taxids` column - every NCBI ancestor taxid of each genome - which lets expected taxids match at any rank (e.g. a family). Download and unpack NCBI's taxonomy dump first (about 160 MB):
+- `--taxdump new_taxdump/` adds a `lineage_taxids` column - every NCBI ancestor taxid of each genome. It isn't needed for the pipeline, which gets the lineages from its own [`--taxdump`](#ncbi-taxonomy) and only uses this column for a genome whose taxid isn't in there. These scripts need the larger `new_taxdump.tar.gz`:
 
   ```bash
   curl -O https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/new_taxdump.tar.gz
   mkdir new_taxdump && tar -xzf new_taxdump.tar.gz -C new_taxdump taxidlineage.dmp merged.dmp
   ```
 
-  To add the column to any existing manifest (e.g. a hand-built one): `python3 scripts/add_lineage_to_manifest.py --taxdump new_taxdump/ manifest.csv -o manifest.lineage.csv`. Retired taxids are mapped to their current ones via `merged.dmp`; an expected taxid that NCBI has since retired won't match (it comes back `mismatch`), so use current taxids.
+  To add the column to any existing manifest (e.g. a hand-built one): `python3 scripts/add_lineage_to_manifest.py --taxdump new_taxdump/ manifest.csv -o manifest.lineage.csv`. Retired taxids are mapped to their current ones via `merged.dmp`.
 
 - The NCBI taxonomy is per genome. Uncultured or metagenome-assembled genomes are often filed above species level by NCBI, and GTDB species can span several NCBI species (e.g. _E. coli_ and _Shigella_), so a hit reports the NCBI species of that particular genome.
 

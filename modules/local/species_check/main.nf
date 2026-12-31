@@ -12,7 +12,8 @@ process SPECIES_CHECK {
     path  manifest, stageAs: 'manifest.csv?'   // accession,...,taxid,species_taxid,species_name[,lineage_taxids] - required when there are expected taxa
     path  project_taxids, stageAs: 'project_expected_taxids.csv?'   // optional: project_id,expected_taxid (one-to-many)
     path  qc_rules, stageAs: 'qc_rules/?/*'                         // the cutoffs: QC rules files, the ones that take precedence last
-    path  species_groups, stageAs: 'species_groups.csv?'           // optional: group,taxid,species_name - taxa to pool as one species (E. coli / Shigella)
+    path  species_groups, stageAs: 'species_groups.csv?'           // optional: group_name,taxid,taxon_name,treated_as_taxid_for_qc - taxa to pool as one species (E. coli / Shigella)
+    path  taxa, stageAs: 'taxa.tsv?'                               // what the NCBI taxonomy says about the expected taxa and the groups' members (LOOKUP_TAXA)
 
     output:
     tuple val(meta), path("*.species_check.tsv"), emit: result
@@ -33,6 +34,7 @@ process SPECIES_CHECK {
     // else its project's taxids from project_expected_taxids.csv.
     def dbs_arg      = meta.sylph_dbs ? "--sylph-dbs '${meta.sylph_dbs}'" : ''
     def groups_arg   = species_groups ? "--species-groups ${species_groups}" : ''
+    def taxa_arg     = taxa ? "--taxa ${taxa}" : ''
     def project_arg  = project_taxids && meta.project_id ? "--project-id '${meta.project_id}' --project-expected-taxids ${project_taxids}" : ''
     // The cutoffs are assigned first so that the task fails if there is a problem.
     """
@@ -46,6 +48,7 @@ process SPECIES_CHECK {
         ${expected_arg} \\
         ${project_arg} \\
         ${groups_arg} \\
+        ${taxa_arg} \\
         --pooled-profile-out ${prefix}.sylph_pooled.tsv \\
         ${dbs_arg} \\
         ${kraken2_args} \\

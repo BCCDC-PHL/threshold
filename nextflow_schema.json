@@ -301,6 +301,14 @@
                     "help_text": "kraken2 leaves reads that several species share at the genus or above; Bracken assigns them to species. It needs k-mer distribution files (database<read length>mers.kmer_distrib) in the kraken2 database directory; the one closest to each sample's mean read length is used. A database without them is reported at startup and gets no Bracken results.",
                     "fa_icon": "fas fa-forward"
                 },
+                "taxdump": {
+                    "type": "string",
+                    "format": "path",
+                    "exists": true,
+                    "description": "Directory with NCBI's taxonomy: nodes.dmp, names.dmp and merged.dmp, unpacked from taxdump.tar.gz or new_taxdump.tar.gz. Required unless --skip_species_id is set.",
+                    "help_text": "Expected taxids and species groups are looked up in it, so that a taxon includes everything within it. A taxid that isn't in it stops the run. Download it from https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdump.tar.gz.",
+                    "fa_icon": "fas fa-sitemap"
+                },
                 "project_expected_taxids": {
                     "type": "string",
                     "format": "file-path",
@@ -308,7 +316,7 @@
                     "mimetype": "text/csv",
                     "schema": "assets/schema_project_expected_taxids.json",
                     "description": "Optional CSV of project_id,expected_taxid (one-to-many): expected taxa for samples that don't have their own expected_taxid.",
-                    "help_text": "A project can be listed several times. A sample is checked against its project's taxids when it has no expected_taxid of its own; it matches if its species-ID hit is within any of them, at any rank (e.g. 543 accepts any Enterobacteriaceae), given a manifest with a lineage_taxids column. Needs --species_id_manifest.",
+                    "help_text": "A project can be listed several times. A sample is checked against its project's taxids when it has no expected_taxid of its own; it matches if its species-ID hit is within any of them, at any rank (e.g. 543 accepts any Enterobacteriaceae). Needs --species_id_manifest.",
                     "fa_icon": "fas fa-sitemap"
                 },
                 "species_id_manifest": {
@@ -323,8 +331,8 @@
                     "format": "file-path",
                     "exists": true,
                     "mimetype": "text/csv",
-                    "description": "Optional CSV of group,taxid,species_name: taxa to pool and treat as one species in the species check, used in place of the pipeline's default (assets/species_groups.csv, E. coli and Shigella).",
-                    "help_text": "sylph, like any genome-based method, cannot separate taxa that are genomically one species, so it splits the reads between them (e.g. 50.8% Shigella flexneri, 49.2% E. coli). Hits of one group in a sample are pooled into one species; a pooled result matches an expected taxid if any of its hits does or if the taxid is a member of the group. species_name, on one row per group, is the canonical species used for speccheck thresholds and BUSCO lineage. Only list taxa you are happy to treat as interchangeable: a group also hides a swap between its members. A file with only the header disables pooling.",
+                    "description": "Optional CSV of group_name,taxid,taxon_name,treated_as_taxid_for_qc: taxa to pool and treat as one species in the species check, used in place of the pipeline's default (assets/species_groups.csv, E. coli and Shigella).",
+                    "help_text": "sylph, like any genome-based method, cannot separate taxa that are genomically one species, so it splits the reads between them (e.g. 50.8% Shigella flexneri, 49.2% E. coli). Hits of one group in a sample are pooled into one species; a pooled result matches an expected taxid if any of its hits does or if the taxid is in the group. A taxid includes everything within it, by NCBI's taxonomy. treated_as_taxid_for_qc is the taxid of the species whose speccheck thresholds and BUSCO lineage are used, and has to be the same for the whole group; taxon_name is only there for people to read. Only list taxa you are happy to treat as interchangeable: a group also hides a swap between its members. A file with only the header disables pooling.",
                     "fa_icon": "fas fa-object-group"
                 },
                 "project_alignment_refs": {
