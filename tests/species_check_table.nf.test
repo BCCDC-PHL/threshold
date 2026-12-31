@@ -58,6 +58,42 @@ nextflow_function {
         }
     }
 
+    test("checkedOrganismTaxid: the group's, like its name") {
+
+        function "checkedOrganismTaxid"
+
+        when {
+            function {
+                """
+                input[0] = [species_verdict: 'match', species_top_taxid: '623', species_top_canonical_taxid: '562']
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == '562'
+        }
+    }
+
+    test("checkedOrganismTaxid: the hit's own species outside a group") {
+
+        function "checkedOrganismTaxid"
+
+        when {
+            function {
+                """
+                input[0] = [species_verdict: 'match', species_top_taxid: '1496', species_top_canonical_taxid: 'NA']
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == '1496'
+        }
+    }
+
     test("parseSpeciesCheck: reads by column name, so order and extra columns don't matter") {
 
         function "parseSpeciesCheck"

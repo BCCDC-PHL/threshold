@@ -4,7 +4,7 @@ nextflow_function {
     script "../subworkflows/local/qc_rules.nf"
     tag "functions"
 
-    // The columns: project_id, species, control, sample_type, platform, metric,
+    // The columns: project_id, species_taxid, control, sample_type, platform, metric,
     // warn_below, fail_below, warn_above, fail_above, source
 
     test("qcRulesProblems: none") {
@@ -18,7 +18,7 @@ nextflow_function {
                 input[1] = [
                     [[], [], [], [], [], 'sylph_expected_pct', [], 80, [], [], []],
                     ['proj_a', [], [], [], [], 'sylph_expected_pct', [], 0, [], [], []],
-                    ['proj_a', 'Escherichia coli', [], [], 'illumina', 'assembly_n_contigs', [], [], 200, 500, 'lab'],
+                    ['proj_a', 562, [], [], 'illumina', 'assembly_n_contigs', [], [], 200, 500, 'lab'],
                     ['proj_a', [], 'positive', [], [], 'assembly_gc_pct', [], [], [], [], []],
                     ['proj_a', [], 'negative', [], [], 'trimmed_bases', [], [], 50000, 500000, 'lab'],
                 ]
@@ -41,14 +41,14 @@ nextflow_function {
                 """
                 input[0] = [[id: 'S1', project_id: 'proj_a'], [id: 'S2']]
                 input[1] = [
-                    ['proj_a', 'Escherichia coli', [], [], [], 'sylph_expected_pct', [], 80, [], [], []],
+                    ['proj_a', 562, [], [], [], 'sylph_expected_pct', [], 80, [], [], []],
                     ['proj_a', [], [], [], [], 'kraken2_expected_pct', 90, 80, [], [], []],
                     ['proj_a', [], [], [], [], 'assembly_n50_bp', 10, 20, [], [], []],
                     ['proj_a', [], [], [], [], 'assembly_n_contigs', [], [], 500, 200, []],
                     ['proj_b', [], [], [], [], 'assembly_gc_pct', 40, [], [], [], []],
                     ['proj_b', [], [], [], [], 'assembly_gc_pct', 50, [], [], [], []],
                     ['proj_a', [], [], [], [], 'trimmed_bases', [], [], 50000, 500000, []],
-                    ['proj_a', 'Escherichia coli', 'negative', [], [], 'trimmed_bases', [], [], 50000, 500000, []],
+                    ['proj_a', 562, 'negative', [], [], 'trimmed_bases', [], [], 50000, 500000, []],
                 ]
                 """
             }

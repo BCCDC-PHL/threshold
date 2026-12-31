@@ -12,9 +12,10 @@
                 "pattern": "^[A-Za-z0-9_.-]+$",
                 "errorMessage": "project_id may only contain letters, numbers, underscores, hyphens and dots (as in the samplesheet)"
             },
-            "species": {
-                "type": "string",
-                "description": "NCBI species name"
+            "species_taxid": {
+                "type": "integer",
+                "description": "NCBI taxid of a species",
+                "errorMessage": "species_taxid has to be a species' NCBI taxid (a number), or empty"
             },
             "control": {
                 "type": "string",

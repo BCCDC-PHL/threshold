@@ -32,7 +32,8 @@ nextflow_workflow {
                 input[4] = channel.empty()
                 input[5] = channel.empty()
                 input[6] = channel.empty()
-                input[7] = "${outputDir}"
+                input[7] = []
+                input[8] = "${outputDir}"
                 """
             }
         }
@@ -43,6 +44,37 @@ nextflow_workflow {
             // The checks of all samples, in one table with one header
             def checks = path("${outputDir}/summary/stage_tables/speccheck_checks.tsv").readLines().collect { line -> line.split('\t')[0] }
             assert checks == ['sample', 'A1', 'A2', 'B1', 'N1']
+        }
+    }
+
+    // Not stubbed: from the species check's taxid to the cutoffs that were used
+    test("a renamed species and one in a group get their cutoffs by taxid") {
+
+        when {
+            workflow {
+                """
+                def quast = file("\${projectDir}/tests/data/speccheck_checks/poor.quast.tsv")
+                def metas = [[id: 'C1', platform: 'illumina'], [id: 'G1', platform: 'illumina']]
+                input[0] = channel.fromList(metas.collect { m -> tuple(m, file("\${projectDir}/tests/data/speccheck_routing/\${m.id}.species_check.tsv")) })
+                input[1] = channel.fromList(metas.collect { m -> tuple(m, quast) })
+                input[2] = channel.empty()
+                input[3] = channel.empty()
+                input[4] = channel.empty()
+                input[5] = channel.empty()
+                input[6] = channel.empty()
+                input[7] = file("\${projectDir}/tests/data/species_groups/taxa.tsv")
+                input[8] = "${outputDir}"
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+            def n50 = path("${outputDir}/summary/stage_tables/speccheck_checks.tsv").readLines()
+                .collect { line -> line.split('\t') }
+                .findAll { row -> row[2] == 'N50' && row[7] != 'speccheck-default' }
+                .collectEntries { row -> [(row[0]): [row[5], row[6]]] }
+            assert n50 == [C1: ['16000', '10000'], G1: ['23000', '20000']]
         }
     }
 }

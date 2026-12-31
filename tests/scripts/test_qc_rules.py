@@ -40,9 +40,9 @@ class QcRules(unittest.TestCase):
         options = result.stdout.split()
         return dict(zip(options[::2], options[1::2]))
 
-    def speccheck(self, field, own="", species="Escherichia coli", **sample):
+    def speccheck(self, field, own="", species="Escherichia coli", species_taxid="562", options=(), **sample):
         """The cutoffs that speccheck is given for a field"""
-        result = self.run_script("speccheck", own, "--criteria", CRITERIA, species=species, **sample)
+        result = self.run_script("speccheck", own, "--criteria", CRITERIA, *options, species=species, species_taxid=species_taxid, **sample)
         self.assertEqual(result.returncode, 0, result.stderr)
         rows = csv.DictReader(io.StringIO(result.stdout))
         return sorted((r["operator"], r["value"], r["severity"]) for r in rows if r["field"] == field and r["species"] in ("all", species))
@@ -89,9 +89,30 @@ class Speccheck(QcRules):
         self.assertEqual(self.speccheck("N50", own, project_id="p2"), self.speccheck("N50"))
 
     def test_a_rule_for_a_species(self):
-        own = "p1,,,,,assembly_n50_bp,,15000,,,\np1,Escherichia coli,,,,assembly_n50_bp,,9000,,,\n"
+        own = "p1,,,,,assembly_n50_bp,,15000,,,\np1,562,,,,assembly_n50_bp,,9000,,,\n"
         self.assertEqual(self.speccheck("N50", own, project_id="p1"), [(">=", "9000", "fail")])
-        self.assertEqual(self.speccheck("N50", own, project_id="p1", species="Salmonella enterica"), [(">=", "15000", "fail")])
+        self.assertEqual(self.speccheck("N50", own, project_id="p1", species="Salmonella enterica", species_taxid="28901"), [(">=", "15000", "fail")])
+
+    def test_the_taxid_decides_whatever_the_species_is_called(self):
+        c_difficile = [(">=", "10000", "fail"), (">=", "16000", "warn"), (">=", "2000", "fail")]
+        for name in ("Clostridioides difficile", "Clostridium difficile", "Something else"):
+            self.assertEqual(self.speccheck("N50", species=name, species_taxid="1496"), c_difficile)
+        # Not known, or without cutoffs of its own
+        for taxid in ("", "NA", "43675"):
+            self.assertEqual(self.speccheck("N50", species="Clostridioides difficile", species_taxid=taxid), [(">=", "2000", "fail")])
+
+    def test_only_the_samples_species_and_the_general_ones_are_given_to_speccheck(self):
+        result = self.run_script("speccheck", "", "--criteria", CRITERIA, species="X y", species_taxid="1496")
+        rows = list(csv.DictReader(io.StringIO(result.stdout)))
+        self.assertEqual({r["species"] for r in rows}, {"all", "X y"})
+        self.assertNotIn("species_taxid", rows[0])
+
+    def test_a_taxid_that_was_merged(self):
+        taxa = self.own.with_name("taxa.tsv")
+        taxa.write_text("taxid\tcurrent_taxid\tname\trank\tlineage_taxids\tmerged_taxids\n562\t562\tE\tspecies\t562\t662101;469598\n469598\t562\tE\tspecies\t562\t662101;469598\n")
+        options = ("--taxa", taxa)
+        self.assertEqual(self.speccheck("N50", species_taxid="662101", options=options), self.speccheck("N50"))
+        self.assertEqual(self.speccheck("N50", ",469598,,,,assembly_n50_bp,,9000,,,\n", options=options), [(">=", "9000", "fail")])
 
     def test_a_rule_without_cutoffs_turns_the_check_off(self):
         self.assertEqual(self.speccheck("GC (%)", ",,,,,assembly_gc_pct,,,,,\n"), [])
@@ -99,7 +120,7 @@ class Speccheck(QcRules):
     def test_depth_is_for_the_type_of_reads(self):
         own = ",,,,illumina,alignment_mean_depth_x,60,30,,,\n,,,,nanopore,alignment_mean_depth_x,,20,,,\n"
         for platform, software, cutoffs in (("illumina", "DepthParser.short", {"60", "30"}), ("nanopore", "DepthParser.long", {"20"})):
-            result = self.run_script("speccheck", own, "--criteria", CRITERIA, species="Escherichia coli", platform=platform)
+            result = self.run_script("speccheck", own, "--criteria", CRITERIA, species="Escherichia coli", species_taxid="562", platform=platform)
             rows = [r for r in csv.DictReader(io.StringIO(result.stdout)) if r["software"].startswith("DepthParser")]
             self.assertEqual({r["value"] for r in rows}, cutoffs)
             self.assertEqual({(r["software"], r["source"]) for r in rows}, {(software, "qc_rules")})
@@ -138,6 +159,12 @@ class Files(QcRules):
         self.own.write_text("project_id,metric,fail_bellow\n")
         result = subprocess.run([sys.executable, SCRIPT, "species-check", "--platform", "illumina", self.own], capture_output=True, text=True)
         self.assertIn("the columns should be", result.stderr)
+        self.assertEqual(result.returncode, 1)
+
+    def test_the_old_species_column(self):
+        self.own.write_text("species,metric,fail_below\nEscherichia coli,assembly_n50_bp,1\n")
+        result = subprocess.run([sys.executable, SCRIPT, "species-check", "--platform", "illumina", self.own], capture_output=True, text=True)
+        self.assertIn("the species column is now species_taxid", result.stderr)
         self.assertEqual(result.returncode, 1)
 
     def test_columns_can_be_left_out(self):

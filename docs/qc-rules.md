@@ -46,20 +46,19 @@ It's only done for isolates that have an assembly (negative controls don't), and
 
 ### Different for each species
 
-There are cutoffs for 317 species. They're in [`assets/speccheck_criteria.csv`](../assets/speccheck_criteria.csv), and its `source` column says where each one is from. Most are from [QualiBact](https://qualibact.org).
+There are cutoffs for 312 species. They're in [`assets/speccheck_criteria.csv`](../assets/speccheck_criteria.csv), and its `source` column says where each one is from. The species is matched by its NCBI taxid, not its name, so one that has been renamed still gets its cutoffs. Most are from [QualiBact](https://qualibact.org).
 
-| Check            | Measured by | Notes                                                       |
-| ---------------- | ----------- | ----------------------------------------------------------- |
-| Species          | sylph       | The most abundant species is the one whose cutoffs are used |
-| Genomes Found    | sylph       | Exactly 1, for all of these species                         |
-| Genome Size      | QUAST       | Too small or too large                                      |
-| GC               | QUAST       | Too low or too high                                         |
-| Contigs          | QUAST       | Illumina only                                               |
-| N50              | QUAST       | Illumina only: see below for Nanopore                       |
-| Completeness     | CheckM2     |                                                             |
-| Contamination    | CheckM2     |                                                             |
-| Coding Sequences | CheckM2     | Too few or too many                                         |
-| Ns per 100 kbp   | QUAST       | 77 species                                                  |
+| Check            | Measured by | Notes                                 |
+| ---------------- | ----------- | ------------------------------------- |
+| Genomes Found    | sylph       | Exactly 1, for all of these species   |
+| Genome Size      | QUAST       | Too small or too large                |
+| GC               | QUAST       | Too low or too high                   |
+| Contigs          | QUAST       | Illumina only                         |
+| N50              | QUAST       | Illumina only: see below for Nanopore |
+| Completeness     | CheckM2     |                                       |
+| Contamination    | CheckM2     |                                       |
+| Coding Sequences | CheckM2     | Too few or too many                   |
+| Ns per 100 kbp   | QUAST       | 75 species                            |
 
 CheckM2's checks need `--checkm2_db`. It measures the genome size, GC, contigs and N50 as well, but only QUAST's are checked.
 
@@ -108,10 +107,10 @@ The results record the cutoffs, so they can be explained later:
 
 ## Using your own cutoffs
 
-Put them in a file for `--qc_rules`. Each row is for one measurement, and for all samples or only for a project, a species, a sample type, a platform or controls. For example, with made-up numbers:
+Put them in a file for `--qc_rules`. Each row is for one measurement, and for all samples or only for a project, a species (by its NCBI taxid), a sample type, a platform or controls. For example, with made-up numbers:
 
 ```csv
-project_id,species,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source
+project_id,species_taxid,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source
 ,,,,,sylph_expected_pct,,75,,,lab
 tb_genomics,,,,,sylph_expected_pct,,80,,,lab
 tb_genomics,,,,illumina,alignment_mean_depth_x,60,30,,,lab

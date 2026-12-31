@@ -368,7 +368,7 @@ It's used, once at the start of each run, to look up the expected taxids, the
 - a taxid includes everything within it, at any rank;
 - `expected_taxa_names` has the names of the expected taxa;
 - a taxid that NCBI has merged into another is the same as the current one;
-- an expected taxid, or one in the groups file, that isn't in the taxonomy **stops the
+- an expected taxid, or one in the groups or QC rules files, that isn't in the taxonomy **stops the
   run**. It's a typing mistake, or newer than your copy.
 
 NCBI updates it often. Keep a copy, with its date in the directory's name, and change
@@ -578,30 +578,30 @@ The group directories are `by_project`, `by_tag`, `by_sample_type` and `by_platf
 `--qc_rules` sets the cutoffs for the species check, assembly QC and sample QC. [QC rules](qc-rules.md) explains what each check is for, and has the defaults. For example, with made-up numbers:
 
 ```csv title="qc_rules.csv"
-project_id,species,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source
+project_id,species_taxid,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source
 ,,,,,sylph_expected_pct,,75,,,lab
 tb_genomics,,,,,sylph_expected_pct,,80,,,lab
 tb_genomics,,,,illumina,alignment_mean_depth_x,60,30,,,lab
 tb_genomics,,,,nanopore,alignment_mean_depth_x,40,20,,,lab
 enterics,,,,,assembly_n_contigs,,,300,500,lab
-enterics,Salmonella enterica,,,,assembly_n_contigs,,,200,400,lab
+enterics,28901,,,,assembly_n_contigs,,,200,400,lab
 enterics,,,,,assembly_gc_pct,,,,,lab
 enterics,,negative,,,trimmed_bases,,,500000,5000000,lab
 ```
 
-| Column                                                        | Contents                                                                                              |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `project_id`, `species`, `control`, `sample_type`, `platform` | Which samples the rule is for. Empty means any. `species` is the NCBI name, and only for assembly QC. |
-| `metric`                                                      | What is measured (see below)                                                                          |
-| `warn_below`, `fail_below`, `warn_above`, `fail_above`        | The cutoffs. A value that is exactly on one passes.                                                   |
-| `source`                                                      | Who decided on them, or where they are from. It's recorded with the results of assembly QC.           |
+| Column                                                              | Contents                                                                                                                  |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`, `species_taxid`, `control`, `sample_type`, `platform` | Which samples the rule is for. Empty means any. `species_taxid` is the NCBI taxid of a species, and only for assembly QC. |
+| `metric`                                                            | What is measured (see below)                                                                                              |
+| `warn_below`, `fail_below`, `warn_above`, `fail_above`              | The cutoffs. A value that is exactly on one passes.                                                                       |
+| `source`                                                            | Who decided on them, or where they are from. It's recorded with the results of assembly QC.                               |
 
 Only `metric` is required. You can leave out columns that you don't use.
 
 **Only one rule is used for each metric:** the most specific one that fits the sample. A rule for its project comes before any that isn't. After that, the order is species, control, sample type, platform. So in the example:
 
 - A `tb_genomics` sample needs 80%, and any other sample 75%.
-- An `enterics` sample can have up to 500 contigs, or 400 if it's _Salmonella enterica_.
+- An `enterics` sample can have up to 500 contigs, or 400 if it's _Salmonella enterica_ (28901).
 - The rules aren't combined. If a rule only has a `fail_below`, there is no warning, even if a less specific rule has one.
 - A rule without any cutoffs turns the check off, as for the GC of `enterics` samples.
 
@@ -635,13 +635,13 @@ There's no default for the depth, so it's only checked if you add a rule.
 | --------------- | ------------------------------------------------------------------------- |
 | `trimmed_bases` | fastp, fastplong: bases after trimming, but before host reads are removed |
 
-The file is checked when the run starts. A mistake, such as an unknown metric or two rules for the same samples, stops the run. A project that isn't in the samplesheet is only a warning.
+The file is checked when the run starts. A mistake, such as an unknown metric or two rules for the same samples, stops the run. So does a `species_taxid` that isn't a species in [NCBI's taxonomy](#ncbi-taxonomy), or that's in a [species group](#species-groups): use the one that the group is treated as. A project that isn't in the samplesheet is only a warning.
 
 `--qc_rules` replaces `--sylph_min_expected_pct`, `--kraken2_min_expected_pct`, `--kraken2_min_classified_pct`, `--kraken2_min_metagenomic_pct`, `--project_speccheck_overrides` and `--speccheck_criteria`. The run stops if any of those are given.
 
 ### Published cutoffs for each species
 
-`assets/speccheck_criteria.csv` has the cutoffs that [speccheck](https://github.com/happykhan/speccheck) comes with (mostly QualiBact's), without the ones that are in `assets/qc_rules.csv` or that check the same thing twice. Don't edit it by hand. `assets/speccheck_criteria_overrides.csv` lists what is left out. After a new version of speccheck, make it again and look at what changed:
+`assets/speccheck_criteria.csv` has the cutoffs that [speccheck](https://github.com/happykhan/speccheck) comes with (mostly QualiBact's), without the ones that are in `assets/qc_rules.csv` or that check the same thing twice. Don't edit it by hand. `assets/speccheck_criteria_overrides.csv` lists what is left out. speccheck has its species by name, so `assets/speccheck_species.csv` has the NCBI taxid of each one, and the pipeline goes by that. Six have no taxid there, and aren't used: they're subspecies, or the same species as another one. If a new version of speccheck has more species, add them there. After a new version of speccheck, make it again and look at what changed:
 
 ```bash
 pip install speccheck-qc==<version the pipeline runs>   # in a venv
@@ -651,6 +651,7 @@ python3 bin/build_speccheck_criteria.py --check     # exit 1 if it is out of dat
 
 - speccheck fails any sample whose most abundant species has under 99% of the reads. The pipeline counts that as a percentage of **all** reads, including unidentified ones, so a clean isolate can be under it. The default rule is a warning at 85% instead.
 - QUAST measures the number of contigs, N50, genome size and GC as well as CheckM2, with the same cutoffs, so CheckM2's are left out.
+- speccheck also has a check that sylph's most abundant species has the right name. The [species check](#species-id-databases-sylph-and-kraken2) does that by taxid, so it's left out.
 - Each sample is only given the cutoffs for its own type of assembly. speccheck would otherwise ignore the general limits where a species has its own, even if those are only for the other type.
 
 ### Failures don't stop the run

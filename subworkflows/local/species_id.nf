@@ -61,6 +61,7 @@ workflow SPECIES_ID {
     def ch_species_check_summary = channel.value([])
     def ch_sylph_profile = channel.empty()
     def ch_sylph_pooled = channel.empty()
+    def ch_taxa = channel.value([])
 
     if (!params.skip_species_id) {
         // Each sample's databases: its project's or the default, per tool. For
@@ -163,6 +164,7 @@ workflow SPECIES_ID {
         // Taxa to pool as one species (E. coli / Shigella): the bundled table, or
         // --species_groups in its place.
         def ch_species_groups = channel.value(file(params.species_groups ?: "${projectDir}/assets/species_groups.csv", checkIfExists: true))
+        def ch_qc_rules = channel.value(qcRulesFiles("${projectDir}/assets/qc_rules.csv", params.qc_rules))
         // Everything that the samples may be checked against. From the samplesheet and
         // not from the reads that are ready, so that a mistake stops the run early.
         def project_taxids = params.project_expected_taxids ? samplesheetToList(params.project_expected_taxids, "${projectDir}/assets/schema_project_expected_taxids.json") : []
@@ -175,9 +177,9 @@ workflow SPECIES_ID {
                 taxids.findAll { taxid -> taxid }.collect { taxid -> taxid.toString() }.unique().sort()
             }
         def ch_taxdump = channel.value(tuple(file(params.taxdump).name, ['nodes.dmp', 'names.dmp', 'merged.dmp'].collect { name -> file("${params.taxdump}/${name}", checkIfExists: true) }))
-        def lookup_out = LOOKUP_TAXA(ch_taxdump, ch_expected_taxids, ch_species_groups, ch_species_id_manifest)
+        def lookup_out = LOOKUP_TAXA(ch_taxdump, ch_expected_taxids, ch_species_groups, ch_qc_rules, file("${projectDir}/assets/speccheck_criteria.csv", checkIfExists: true), ch_species_id_manifest)
+        ch_taxa = lookup_out.taxa
         def ch_manifest = ch_species_id_manifest ? lookup_out.manifest : []
-        def ch_qc_rules = channel.value(qcRulesFiles("${projectDir}/assets/qc_rules.csv", params.qc_rules))
         def species_check_out = SPECIES_CHECK(ch_check_in, ch_manifest, ch_project_taxids, ch_qc_rules, ch_species_groups, lookup_out.taxa)
         ch_species_check = species_check_out.result
         ch_sylph_pooled = species_check_out.pooled_profile
@@ -198,6 +200,7 @@ workflow SPECIES_ID {
     }
 
     emit:
+    taxa                  = ch_taxa                   // path (or []) - the taxids that the run uses, in NCBI's taxonomy
     species_check         = ch_species_check          // tuple(meta, species_check.tsv) - one per profiled sample
     species_check_summary = ch_species_check_summary  // path (or []) - for SAMPLE_SUMMARY
     multiqc_files         = ch_multiqc_files   // tuple(meta, file) - per-sample MultiQC inputs, with meta for per-group reports

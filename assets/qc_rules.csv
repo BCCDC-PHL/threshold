@@ -1,4 +1,4 @@
-project_id,species,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source
+project_id,species_taxid,control,sample_type,platform,metric,warn_below,fail_below,warn_above,fail_above,source
 ,,,,,sylph_expected_pct,,70,,,threshold
 ,,,,,kraken2_expected_pct,,70,,,threshold
 ,,,,,kraken2_classified_pct,,50,,,threshold

@@ -50,3 +50,8 @@ def sylphConsistent(Map row) {
 def checkedOrganism(Map row) {
     return speciesCheckValue(row, 'species_top_canonical_name') ?: speciesCheckValue(row, 'species_top_name')
 }
+
+// Its taxid, which is what thresholds are looked up by. null if it isn't known.
+def checkedOrganismTaxid(Map row) {
+    return speciesCheckValue(row, 'species_top_canonical_taxid') ?: speciesCheckValue(row, 'species_top_taxid')
+}

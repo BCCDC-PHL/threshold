@@ -21,9 +21,10 @@ process SPECCHECK_COLLECT {
     // QC outputs speccheck can parse (QUAST report.tsv, sylph profile, fastp
     // JSON, CheckM2 quality report). Each is staged into its own numbered
     // directory: QUAST's and sylph's files are both named <sample>.tsv here.
-    tuple val(meta), path(qc_files, stageAs: 'inputs/?/*'), val(organism)
+    tuple val(meta), path(qc_files, stageAs: 'inputs/?/*'), val(organism), val(organism_taxid)   // the species' name, and its taxid ('' if unknown)
     path  criteria, stageAs: 'criteria.csv'   // the published cutoffs for each species
     path  qc_rules, stageAs: 'qc_rules/?/*'   // QC rules files, the ones that take precedence last. They replace the published cutoffs.
+    path  taxa, stageAs: 'taxa.tsv?'          // optional: the rules' and criteria's taxids in NCBI's taxonomy (LOOKUP_TAXA)
 
     output:
     // speccheck writes two files per sample: the concise <prefix>.speccheck.csv
@@ -44,7 +45,10 @@ process SPECCHECK_COLLECT {
     def prefix        = task.ext.prefix ?: "${meta.id}"
     def assembly_type = meta.platform == 'nanopore' ? 'long' : 'short'
     def species       = organism.toString().replace("'", "'\\''")
-    // The species goes in both --organism (selects speccheck's criteria rows)
+    def taxa_arg      = taxa ? "--taxa ${taxa}" : ''
+    // qc_rules.py chooses the cutoffs by the species' taxid, and gives speccheck the ones
+    // for this species under this name.
+    // The name goes in both --organism (selects speccheck's criteria rows)
     // and a metadata `species` column: speccheck's QualiBact compatibility
     // check reads the species from a column, and with none it falls back to
     // E. coli thresholds.
@@ -52,7 +56,7 @@ process SPECCHECK_COLLECT {
     printf 'sample_id,species\\n%s,%s\\n' '${meta.id}' '${species}' > metadata.csv
 
     qc_rules.py speccheck --project-id '${meta.project_id ?: ''}' --control '${meta.control ?: ''}' --sample-type '${meta.sample_type ?: ''}' --platform ${meta.platform} \\
-        --species '${species}' --criteria ${criteria} ${qc_rules} > sample_criteria.csv
+        --species '${species}' --species-taxid '${organism_taxid}' ${taxa_arg} --criteria ${criteria} ${qc_rules} > sample_criteria.csv
 
     speccheck collect inputs/*/* \\
         --sample '${meta.id}' \\
