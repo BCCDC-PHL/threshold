@@ -40,7 +40,7 @@ process NAIVE_DEPTH {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    printf 'sample\\tplatform\\traw_bases\\tclean_bases\\tnaive_target_size_bp\\tnaive_target_size_source\\tnaive_raw_depth_x\\tnaive_clean_depth_x\\tfastp_duplication_pct\\n' > ${prefix}.naive_depth.tsv
-    printf '%s\\t%s\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\n' "${meta.id}" "${meta.platform}" >> ${prefix}.naive_depth.tsv
+    printf 'sample\\tplatform\\traw_bases\\ttrimmed_bases\\tclean_bases\\tnaive_target_size_bp\\tnaive_target_size_source\\tnaive_raw_depth_x\\tnaive_clean_depth_x\\tfastp_duplication_pct\\n' > ${prefix}.naive_depth.tsv
+    printf '%s\\t%s\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\tNA\\n' "${meta.id}" "${meta.platform}" >> ${prefix}.naive_depth.tsv
     """
 }

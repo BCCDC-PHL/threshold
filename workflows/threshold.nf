@@ -18,6 +18,7 @@ include { paramsSummaryMultiqc   } from '../subworkflows/nf-core/utils_nfcore_pi
 include { softwareVersionsToYAML } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { multiqcRunConfig       } from '../subworkflows/local/multiqc_config'
 include { parseProjectDbs        } from '../subworkflows/local/project_dbs'
+include { qcRulesFiles           } from '../subworkflows/local/qc_rules'
 include { samplesheetToList      } from 'plugin/nf-schema'
 include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_threshold_pipeline'
 
@@ -138,7 +139,8 @@ workflow THRESHOLD {
         assembly_analysis_out.assembly_summary,
         alignment_qc_out.alignment_summary,
         naive_depth_out.depth_summary,
-        speccheck_out.report
+        speccheck_out.report,
+        qcRulesFiles("${projectDir}/assets/qc_rules.csv", params.qc_rules)
     )
 
     //

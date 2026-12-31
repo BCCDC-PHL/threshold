@@ -1,5 +1,6 @@
 //
-// Draft genome assembly + assembly QC, for `isolate` samples only. Two dedicated single-platform assemblers (no hybrid - the samplesheet
+// Draft genome assembly + assembly QC, for `isolate` samples only, and not for
+// negative controls. Two dedicated single-platform assemblers (no hybrid - the samplesheet
 // is one platform per sample), routed by meta.platform:
 //   - Illumina  -> SHOVILL   (SPAdes/SKESA wrapper)
 //   - Nanopore  -> DRAGONFLYE (Flye + Racon/Medaka polish + reorientation)
@@ -11,7 +12,7 @@
 //     set (a directory of pre-downloaded BUSCO lineage datasets), so runs
 //     need no network access. The lineage is chosen per sample - see below.
 //
-// Gated on the samplesheet's sample_type == 'isolate' (and, for Illumina,
+// Gated on the samplesheet's sample_type == 'isolate' and control (and, for Illumina,
 // paired-end reads - Shovill needs pairs). Toggle the whole stage with
 // --skip_assembly. See docs/testing.md.
 //
@@ -49,15 +50,16 @@ workflow ASSEMBLY_ANALYSIS {
 
     if (!params.skip_assembly) {
         //
-        // Gate: only isolates get assembled. Single-end Illumina isolates
+        // Gate: only isolates get assembled. A negative control has nothing to
+        // assemble, or something that shouldn't be there. Single-end Illumina isolates
         // can't go through Shovill, so they're skipped with a warning.
         //
         def ch_gated = ch_clean_reads.branch { meta, _reads ->
-            assemble: meta.sample_type == 'isolate' && !(meta.platform == 'illumina' && meta.single_end)
+            assemble: meta.sample_type == 'isolate' && meta.control != 'negative' && !(meta.platform == 'illumina' && meta.single_end)
             skip:     true
         }
         ch_gated.skip
-            .filter { meta, _reads -> meta.sample_type == 'isolate' }
+            .filter { meta, _reads -> meta.sample_type == 'isolate' && meta.control != 'negative' }
             .subscribe { meta, _reads -> log.warn("Skipping assembly for ${meta.id}: single-end Illumina reads are not supported by Shovill") }
 
         //

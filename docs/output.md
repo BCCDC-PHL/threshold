@@ -81,7 +81,7 @@ duplicated; a group's `sample_summary.csv` lists which samples to look at.
 
 ### MultiQC reports
 
-The fastp, Bracken, kraken2 and BUSCO bar graphs open on percentages; the button above each one switches to counts.
+The Bracken, kraken2 and BUSCO bar graphs open on percentages; the button above each one switches to counts. fastp's opens on counts, to show which samples have a lot of data and which have little.
 
 Every tool uses the sample ID as the name, so General Statistics has one row per
 sample. The figures are:
@@ -174,6 +174,8 @@ the ones that belong to the summary alone.
 | `control`                    | From the samplesheet: `positive` or `negative` for a control, else `NA`.                                                                                                                                                                           |
 | `species_check_concordance`  | How the sylph and kraken2 verdicts relate: `agree_match`, `agree_mixed`, `agree_mismatch`, `disagree`, `sylph_only`, `kraken2_only`, `no_call`, or `NA` when one of the tools did not run. For finding samples where the two classifiers disagree. |
 | `speccheck_overall_qc`       | speccheck's overall result for the sample: `PASS`, `WARN` or `FAIL`.                                                                                                                                                                               |
+| `sample_qc`                  | For negative controls: `PASS`, `WARN` or `FAIL`, by how much data is in them (see [QC rules](qc-rules.md#sample-qc)). `NA` for every other sample, or if it wasn't measured.                                                                       |
+| `sample_qc_reasons`          | The measurement and the limit that decided it, e.g. `trimmed_bases 7760000 > 1000000`.                                                                                                                                                             |
 | `speccheck_reasons`          | Why a sample did not pass, in speccheck's words.                                                                                                                                                                                                   |
 
 Then, in this order: the key columns of [dehosting](#dehosting-dehost_summarytsv),
@@ -276,7 +278,7 @@ In `<id>.<db>.bracken.tsv`, `fraction_total_reads` is a share of **all** reads, 
 | `species_group_n_hits`         | How many sylph hits were pooled (`0` when there is no hit, `1` outside a group). |
 
 The summary has all of the above except `kraken2_matched_taxid`,
-`kraken2_top_pct`, `kraken2_best_db`, `species_top_canonical_name`, `species_group_canonical_name` and
+`kraken2_best_db`, `species_top_canonical_name`, `species_group_canonical_name` and
 `species_group_n_hits`.
 
 ### Assembly: `assembly_summary.tsv`
@@ -312,6 +314,7 @@ against a reference.
 | Column                     | Meaning                                                                                                                                                                         |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `raw_bases`                | Bases as sequenced, before trimming and dehosting (fastp / fastplong, first pass).                                                                                              |
+| `trimmed_bases`            | Bases after trimming, but before dehosting: host reads count, adapters and poor reads don't.                                                                                    |
 | `clean_bases`              | Bases of the reads that go on to every later step, after trimming and dehosting.                                                                                                |
 | `naive_target_size_bp`     | The size the bases are divided by. `NA` when nothing says how big the target is.                                                                                                |
 | `naive_target_size_source` | Where that size came from: `sample` (the samplesheet's `genome_size`), `reference` (the reference genome's length), `table` (a coarse per-species size) or `NA`. Never guessed. |

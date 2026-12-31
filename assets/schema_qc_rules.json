@@ -51,7 +51,8 @@
                     "assembly_busco_complete_pct",
                     "assembly_busco_duplicated_pct",
                     "assembly_busco_missing_pct",
-                    "alignment_mean_depth_x"
+                    "alignment_mean_depth_x",
+                    "trimmed_bases"
                 ],
                 "errorMessage": "there can't be a rule for this metric: see docs/usage.md for the ones that there can be"
             },

@@ -105,6 +105,33 @@ class Speccheck(QcRules):
             self.assertEqual({(r["software"], r["source"]) for r in rows}, {(software, "qc_rules")})
 
 
+class SampleQc(QcRules):
+    def check(self, bases, own="", **sample):
+        self.own.write_text(HEADER + own)
+        files = [qc_rules.read_rules(path) for path in (DEFAULTS, self.own)]
+        return qc_rules.sample_qc({"trimmed_bases": bases}, qc_rules.rules_for({"control": "negative"} | sample, files))
+
+    def test_defaults(self):
+        self.assertEqual(self.check("0"), ("PASS", "trimmed_bases 0 <= 100000"))
+        self.assertEqual(self.check("100000")[0], "PASS")
+        self.assertEqual(self.check("100001"), ("WARN", "trimmed_bases 100001 > 100000"))
+        self.assertEqual(self.check("7760000"), ("FAIL", "trimmed_bases 7760000 > 1000000"))
+
+    def test_a_projects_own_limits(self):
+        own = "p1,,negative,,,trimmed_bases,,,,50000,lab\n"
+        self.assertEqual(self.check("60000", own, project_id="p1"), ("FAIL", "trimmed_bases 60000 > 50000"))
+        self.assertEqual(self.check("60000", own, project_id="p2")[0], "PASS")
+
+    def test_nothing_measured_is_not_a_pass(self):
+        self.assertEqual(self.check("NA"), (None, None))
+
+    def test_only_for_negative_controls(self):
+        self.assertEqual(self.check("7760000", control="positive"), (None, None))
+
+    def test_without_cutoffs_it_is_turned_off(self):
+        self.assertEqual(self.check("7760000", "p1,,negative,,,trimmed_bases,,,,,\n", project_id="p1"), (None, None))
+
+
 class Files(QcRules):
     def test_mistakes(self):
         self.assertIn("can't be a rule for 'n50'", self.run_script("species-check", ",,,,,n50,,1,,,\n").stderr)
@@ -121,7 +148,7 @@ class Files(QcRules):
     def test_the_schema_has_the_same_columns_and_metrics(self):
         properties = json.loads((REPO / "assets" / "schema_qc_rules.json").read_text())["items"]["properties"]
         self.assertEqual(list(properties), qc_rules.COLUMNS)
-        self.assertEqual(properties["metric"]["enum"], [*qc_rules.SPECIES_CHECK_METRICS, *qc_rules.SPECCHECK_METRICS])
+        self.assertEqual(properties["metric"]["enum"], [*qc_rules.SPECIES_CHECK_METRICS, *qc_rules.SPECCHECK_METRICS, *qc_rules.SAMPLE_QC_METRICS])
 
     def test_every_metric_that_has_published_cutoffs_is_one_that_can_have_a_rule(self):
         with open(CRITERIA) as f:

@@ -9,3 +9,4 @@ project_id,species,control,sample_type,platform,metric,warn_below,fail_below,war
 ,,,,,fastp_q30_pct,80,70,,,bactscout-a442af6
 ,,,,,assembly_busco_complete_pct,98,95,,,speccheck-default
 ,,,,,assembly_busco_missing_pct,,,2,5,speccheck-default
+,,negative,,,trimmed_bases,,,100000,1000000,threshold

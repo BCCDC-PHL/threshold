@@ -20,7 +20,8 @@ def yamlQuote(text) {
 // their own ahead of kraken2's (it is left out of a report with no such files).
 //
 // The species and BUSCO graphs open on percentages. MultiQC has no setting for
-// all graphs, only one per graph ID, which has the section or lineage in it.
+// all graphs, only one per graph ID, which has the section or lineage in it. fastp's
+// opens on counts, to show how much data each sample has.
 def multiqcRunConfig(List databases, List buscoLineages) {
     def names = databases.collect { db -> db.toString() }.unique().sort()
     def order = ['  - fastp']

@@ -32,6 +32,7 @@ nextflow_process {
             def lines = file(process.out.depth.get(0).get(1).toString()).readLines()
             def row = [lines[0].split('\t'), lines[1].split('\t')].transpose().collectEntries { pair -> [(pair[0]): pair[1]] }
             assert row.raw_bases == '300000000'
+            assert row.trimmed_bases == '285000000'
             assert row.clean_bases == '285000000'
             assert row.naive_target_size_bp == '5000000'
             assert row.naive_target_size_source == 'sample'

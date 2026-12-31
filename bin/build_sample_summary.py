@@ -16,6 +16,8 @@ import argparse
 import csv
 import sys
 
+from qc_rules import SELECTORS, read_rules, rules_for, sample_qc
+
 NA = "NA"
 
 # Each stage's columns in the summary. They have the same names as in that
@@ -50,6 +52,7 @@ STAGE_COLUMNS = {
         "kraken2_expected_pct",
         "kraken2_classified_pct",
         "kraken2_top_taxon",
+        "kraken2_top_pct",
         "kraken2_dbs",
         "bracken_expected_pct",
         "bracken_top_species",
@@ -74,6 +77,7 @@ STAGE_COLUMNS = {
     ],
     "depth": [
         "raw_bases",
+        "trimmed_bases",
         "clean_bases",
         "naive_raw_depth_x",
         "naive_clean_depth_x",
@@ -104,6 +108,7 @@ HEADER = (
     + STAGE_COLUMNS["depth"]
     + STAGE_COLUMNS["alignment"]
     + ["speccheck_overall_qc", "speccheck_reasons"]
+    + ["sample_qc", "sample_qc_reasons"]
 )
 
 
@@ -168,6 +173,7 @@ def main():
     ap.add_argument("--alignment")
     ap.add_argument("--depth", help="naive depth table (one row per sample)")
     ap.add_argument("--speccheck", help="speccheck report.csv (comma-separated, keyed by sample_id)")
+    ap.add_argument("--qc-rules", nargs="+", default=[], help="QC rules files, the ones that take precedence last (see qc_rules.py)")
     args = ap.parse_args()
 
     samples = load_rows(args.samples)
@@ -177,6 +183,7 @@ def main():
     alignment = index_by_sample(load_rows(args.alignment))
     depth = index_by_sample(load_rows(args.depth))
     speccheck = load_speccheck(args.speccheck)
+    qc_rules = [read_rules(path) for path in args.qc_rules]
 
     writer = csv.DictWriter(sys.stdout, fieldnames=HEADER)
     writer.writeheader()
@@ -214,6 +221,10 @@ def main():
         # Never classified, so not in the species-check table.
         if row["sample_type"] == "amplicon_16s":
             out["species_id_method"] = "none"
+        result = reasons = None
+        if out["control"] == "negative":
+            result, reasons = sample_qc(out, rules_for({s: out.get(s) for s in SELECTORS}, qc_rules))
+        out["sample_qc"], out["sample_qc_reasons"] = result or NA, reasons or NA
         writer.writerow(out)
 
 

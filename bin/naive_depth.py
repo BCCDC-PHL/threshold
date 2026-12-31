@@ -8,6 +8,8 @@ depth (see the alignment QC), which is against a reference and per position.
 
   raw_bases    bases before any trimming or dehosting (fastp / fastplong
                `before_filtering` of the first pass): what was sequenced
+  trimmed_bases  bases after trimming, but before dehosting (`after_filtering` of
+               the first pass): everything but adapters and poor reads
   clean_bases  bases of the reads that flow downstream, after trimming and
                dehosting (the same field of the final pass)
 
@@ -38,6 +40,7 @@ OUTPUT_FIELDS = [
     "sample",
     "platform",
     "raw_bases",
+    "trimmed_bases",
     "clean_bases",
     "naive_target_size_bp",
     "naive_target_size_source",
@@ -47,14 +50,14 @@ OUTPUT_FIELDS = [
 ]
 
 
-def total_bases(path):
-    """Bases before filtering in a fastp / fastplong JSON report (or None)."""
+def total_bases(path, stage="before_filtering"):
+    """Bases before (or after) filtering in a fastp / fastplong JSON report (or None)."""
     if not path or not os.path.exists(path) or os.path.getsize(path) == 0:
         return None
     with open(path) as fh:
         report = json.load(fh)
     try:
-        return int(report["summary"]["before_filtering"]["total_bases"])
+        return int(report["summary"][stage]["total_bases"])
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -103,6 +106,7 @@ def main():
     args = ap.parse_args()
 
     raw = total_bases(args.raw_json)
+    trimmed = total_bases(args.raw_json, "after_filtering")
     clean = total_bases(args.clean_json)
     size, source = target_size(args.override, args.reference, args.taxid, args.table)
 
@@ -116,6 +120,7 @@ def main():
                 args.sample,
                 args.platform,
                 NA if raw is None else str(raw),
+                NA if trimmed is None else str(trimmed),
                 NA if clean is None else str(clean),
                 NA if size is None else str(size),
                 source or NA,

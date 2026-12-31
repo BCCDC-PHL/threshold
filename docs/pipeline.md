@@ -47,11 +47,12 @@ caveats.
    sequence reports, and are cached by accession across runs (`--reference_genome_cache_dir`); a
    fetch failure degrades gracefully. Toggle fetching with
    `--skip_reference_genome_fetch`.
-5. **Draft genome assembly** — for `isolate` samples only, routed by platform:
+5. **Draft genome assembly** — for `isolate` samples only, apart from negative
+   controls, routed by platform:
    [`Shovill`](https://github.com/tseemann/shovill) (Illumina, paired-end) /
    [`Dragonflye`](https://github.com/rpetit3/dragonflye) (Nanopore). On by
    default; toggle with `--skip_assembly`. An assembler can finish and still
-   leave nothing (a negative control, too few reads). An empty assembly, or one
+   leave nothing (too few reads). An empty assembly, or one
    with no sequence, is set aside with a warning and gets a row of zero contigs
    and length in `assembly_summary.tsv`; it isn't passed on to assembly QC or
    speccheck.

@@ -22,6 +22,9 @@ input:
   - - assembly:
         type: file
         description: Optional. assembly_summary.tsv from ASSEMBLY_ANALYSIS
+  - - qc_rules:
+        type: file
+        description: Optional. QC rules files (assets/qc_rules.csv, then the user's), for sample_qc
 
 output:
   - summary:
